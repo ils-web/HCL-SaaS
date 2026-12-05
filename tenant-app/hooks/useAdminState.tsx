@@ -250,6 +250,7 @@ export function useAdminState() {
   const [filterDept, setFilterDept] = React.useState("ALL")
   const [searchQuery, setSearchQuery] = React.useState("")
   const [filterDate, setFilterDate] = React.useState<Date | undefined>(undefined)
+  const [filterOverdueOnly, setFilterOverdueOnly] = React.useState(false)
   // View Mode
   const [viewMode, setViewMode] = React.useState<"cards" | "table">("cards")
   
@@ -316,12 +317,79 @@ export function useAdminState() {
     });
 
     const items = [];
-    if (notStarted > 0) items.push(<div key="not-started" className="flex justify-between text-rose-600 font-bold"><span>טרם יצאו לעבודה:</span><span>{notStarted}</span></div>);
-    if (over48h > 0) items.push(<div key="over-48h" className="flex justify-between text-amber-600 font-bold"><span>בטיפול מעל 48 שעות:</span><span>{over48h}</span></div>);
+    if (notStarted > 0) {
+      items.push(
+        <div key="not-started" className="flex justify-between text-rose-600 font-bold">
+          <span>טרם יצאו לעבודה:</span>
+          <span>{notStarted}</span>
+        </div>
+      );
+    }
+    if (over48h > 0) {
+      items.push(
+        <div key="over-48h" className="space-y-2">
+          <button
+            type="button"
+            onClick={() => {
+              const next = !filterOverdueOnly;
+              setFilterOverdueOnly(next);
+              if (next) {
+                setCurrentTab("ALL");
+                setFilterDept("ALL");
+                setFilterDate(undefined);
+                setSearchQuery("");
+              }
+            }}
+            className={`w-full flex justify-between items-center px-2 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+              filterOverdueOnly
+                ? "bg-amber-600 text-white shadow-sm"
+                : "text-amber-700 hover:bg-amber-100/80"
+            }`}
+            title="לחץ להצגת כל המשימות שבטיפול מעל 48 שעות"
+          >
+            <span>בטיפול מעל 48 שעות:</span>
+            <span className="underline">{over48h}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              confirmAction(
+                `האם לסגור את כל ${over48h} המשימות שנמצאות בטיפול מעל 48 שעות ולהפסיק התראות טלגרם עבורן?`,
+                async () => {
+                  if (!tenantId) return;
+                  try {
+                    const res = await fetch(`/api/${tenantId}`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "CLOSE_OVERDUE_TASKS" })
+                    });
+                    const out = await res.json();
+                    if (out.status === "success") {
+                      setFilterOverdueOnly(false);
+                      toast(`נסגרו ${out.closedCount ?? over48h} משימות ישנות (>48 שעות)`, "success");
+                      mutateTasks();
+                    } else {
+                      toast(out.error || "שגיאה בסגירת חריגים", "error");
+                    }
+                  } catch (e) {
+                    toast("שגיאת תקשורת", "error");
+                  }
+                },
+                { variant: "danger", confirmLabel: "סגור את כל החריגים" }
+              );
+            }}
+            className="w-full text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg py-1 px-2 transition-colors flex items-center justify-center gap-1"
+          >
+            <i className="fas fa-broom"></i>
+            <span>סגור חריגים ישנים (&gt;48h)</span>
+          </button>
+        </div>
+      );
+    }
     if (items.length === 0) items.push(<div key="all-good" className="text-emerald-500 font-bold text-center">אין חריגות, עבודה מעולה!</div>);
 
     return items;
-  }, [tasks]);
+  }, [tasks, filterOverdueOnly, tenantId, confirmAction, mutateTasks]);
 
   // Load data
   const loadTasks = React.useCallback(async (overrideTenantId?: string) => {
@@ -444,6 +512,20 @@ export function useAdminState() {
 
   const filtered = React.useMemo(() => {
     let list = tasks.filter(t => t.status !== "סגור")
+    if (filterOverdueOnly) {
+      const nowMs = Date.now()
+      list = list.filter(t => {
+        if (t.status !== "בעבודה") return false
+        if (t.timestamp) return (nowMs - t.timestamp) > 48 * 60 * 60 * 1000
+        if (t.dateStr && t.dateStr.includes("/")) {
+          const p = t.dateStr.split(" ")[0].split("/")
+          const tm = t.dateStr.split(" ")[1] ? t.dateStr.split(" ")[1].split(":") : ["00", "00"]
+          const d = new Date(parseInt(p[2]), parseInt(p[1]) - 1, parseInt(p[0]), parseInt(tm[0]), parseInt(tm[1]))
+          return (nowMs - d.getTime()) > 48 * 60 * 60 * 1000
+        }
+        return false
+      })
+    }
     if (currentTab !== "ALL") {
       list = list.filter(t => currentTab === "QR" ? (t.sheet === "QR" || t.isQr) : t.sheet === currentTab)
     }
@@ -491,7 +573,7 @@ export function useAdminState() {
       // 3. Newest first (descending timestamp)
       return (b.timestamp || 0) - (a.timestamp || 0);
     })
-  }, [tasks, currentTab, filterDept, filterDate, searchQuery])
+  }, [tasks, currentTab, filterDept, filterDate, searchQuery, filterOverdueOnly])
 
   // Handlers
   const handleToggleCheck = (id: string) => {

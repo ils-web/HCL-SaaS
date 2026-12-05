@@ -210,9 +210,73 @@ export function AdminModals({
       new Set([
         ...activeDepts,
         ...tasks.map(t => t.dept)
-      ].filter(d => d && d !== "QR"))
+      ].filter(d => d && d !== "QR" && d !== "כללי"))
     )
   }, [activeDepts, tasks])
+
+  const handleDeleteDepartment = (deptName: string) => {
+    if (!tenantId || !deptName) return
+    const runDelete = async () => {
+      try {
+        const res = await fetch(`/api/${tenantId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "DELETE_DEPARTMENT", departmentName: deptName })
+        })
+        const out = await res.json()
+        if (out.status === "success") {
+          setQrDept("")
+          toast(`המחלקה "${deptName}" הוסרה מהרשימה`, "success")
+          loadTasks()
+        } else {
+          toast(out.error || "שגיאה במחיקת מחלקה", "error")
+        }
+      } catch (e) {
+        toast("שגיאת תקשורת", "error")
+      }
+    }
+    if (confirmAction) {
+      confirmAction(`האם למחוק את המחלקה "${deptName}" מהרשימה? (המשימות הקיימות לא יימחקו)`, runDelete, {
+        variant: "danger",
+        confirmLabel: "מחק מחלקה"
+      })
+    } else if (window.confirm(`למחוק את המחלקה "${deptName}"?`)) {
+      runDelete()
+    }
+  }
+
+  const handleClearAllDepartments = () => {
+    if (!tenantId) return
+    const runClear = async () => {
+      try {
+        const res = await fetch(`/api/${tenantId}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "CLEAR_DEPARTMENTS" })
+        })
+        const out = await res.json()
+        if (out.status === "success") {
+          setQrDept("")
+          setQrCustomDept("")
+          toast("רשימת המחלקות נוקתה בהצלחה!", "success")
+          loadTasks()
+        } else {
+          toast(out.error || "שגיאה בניקוי הרשימה", "error")
+        }
+      } catch (e) {
+        toast("שגיאת תקשורת", "error")
+      }
+    }
+    if (confirmAction) {
+      confirmAction(
+        "האם לנקות את כל רשימת המחלקות השמורות (למשל מחלקות בדיקה ישנות)? המשימות עצמן לא יימחקו, ומחלקות חדשות יתווספו אוטומטית בהמשך.",
+        runClear,
+        { variant: "danger", confirmLabel: "נקה רשימה" }
+      )
+    } else if (window.confirm("לנקות את כל רשימת המחלקות?")) {
+      runClear()
+    }
+  }
 
   const handleAddWorkerItem = () => {
     const val = newWorkerName.trim()
@@ -446,18 +510,43 @@ export function AdminModals({
       >
         <div className="space-y-4 text-center">
           <div className="flex flex-col gap-2 text-right" dir="rtl">
-            <label className="font-bold text-sm text-gray-700">בחר מחלקה לדיווח (אופציונלי):</label>
-            <Select 
-              className="w-full h-11 bg-gray-50 font-bold"
-              value={qrDept}
-              onChange={(e) => setQrDept(e.target.value)}
-            >
-              <option value="">-- כללי (ללא מחלקה) --</option>
-              {combinedDeptOptions.map(d => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-              <option value="custom">-- אחר (הזן ידנית) --</option>
-            </Select>
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-bold text-sm text-gray-700">בחר מחלקה לדיווח (אופציונלי):</label>
+              {combinedDeptOptions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAllDepartments}
+                  className="text-xs font-bold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg transition-colors flex items-center gap-1"
+                  title="ניקוי כל המחלקות הישנות מהרשימה (ללא מחיקת משימות)"
+                >
+                  <i className="fas fa-broom"></i>
+                  <span>נקה רשימה ({combinedDeptOptions.length})</span>
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Select 
+                className="flex-1 h-11 bg-gray-50 font-bold"
+                value={qrDept}
+                onChange={(e) => setQrDept(e.target.value)}
+              >
+                <option value="">-- כללי (ללא מחלקה) --</option>
+                {combinedDeptOptions.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+                <option value="custom">-- אחר (הזן ידנית) --</option>
+              </Select>
+              {qrDept && qrDept !== 'custom' && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteDepartment(qrDept)}
+                  className="h-11 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-xs shrink-0 transition-colors flex items-center gap-1"
+                  title={`מחק את המחלקה "${qrDept}" מהרשימה`}
+                >
+                  <i className="fas fa-trash-alt"></i>
+                </button>
+              )}
+            </div>
             {qrDept === 'custom' && (
               <Input 
                 placeholder="הכנס שם מחלקה..." 

@@ -13,9 +13,15 @@ export interface DatePickerProps {
 }
 
 export function DatePicker({ value, onChange, taskDates = new Set() }: DatePickerProps) {
+  const datesKey = React.useMemo(() => {
+    if (!taskDates || taskDates.size === 0) return "empty"
+    return Array.from(taskDates).sort().join(",")
+  }, [taskDates])
+
   return (
     <div className="relative w-full">
       <Flatpickr
+        key={datesKey}
         value={value || ""}
         onChange={(dates) => onChange(dates[0])}
         options={{

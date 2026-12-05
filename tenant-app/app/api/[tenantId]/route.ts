@@ -391,7 +391,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
     const teams = teamsDb.map(t => t.name);
     const teamsData = teamsDb.map(t => ({ id: t.id, name: t.name }));
     const departments = Array.from(
-      new Set(departmentsDb.map(d => d.name).filter(n => n && n !== 'QR'))
+      new Set(departmentsDb.map(d => d.name).filter(n => n && n !== 'QR' && n !== 'כללי'))
     );
     
     const categories: Record<string, string[]> = {};
@@ -1040,6 +1040,68 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       });
       
       return NextResponse.json({ status: 'success', deletedCount: result.count });
+    }
+
+    if (action === 'DELETE_DEPARTMENT') {
+      const { departmentName } = body;
+      if (!departmentName || typeof departmentName !== 'string') {
+        return NextResponse.json({ error: 'Missing departmentName' }, { status: 400 });
+      }
+      const matchingDepts = await prisma.department.findMany({
+        where: { tenantId, name: departmentName.trim() }
+      });
+      const deptIds = matchingDepts.map(d => d.id);
+      if (deptIds.length > 0) {
+        await prisma.task.updateMany({
+          where: { tenantId, departmentId: { in: deptIds } },
+          data: { departmentId: null }
+        });
+        await prisma.department.deleteMany({
+          where: { tenantId, id: { in: deptIds } }
+        });
+      }
+      return NextResponse.json({ status: 'success', deletedCount: deptIds.length });
+    }
+
+    if (action === 'CLEAR_DEPARTMENTS') {
+      await prisma.task.updateMany({
+        where: { tenantId, departmentId: { not: null } },
+        data: { departmentId: null }
+      });
+      const deleted = await prisma.department.deleteMany({
+        where: { tenantId }
+      });
+      return NextResponse.json({ status: 'success', deletedCount: deleted.count });
+    }
+
+    if (action === 'CLOSE_OVERDUE_TASKS') {
+      const fortyEightHoursAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
+      const closed = await prisma.task.updateMany({
+        where: {
+          tenantId,
+          status: 'IN_PROGRESS',
+          createdAt: { lt: fortyEightHoursAgo }
+        },
+        data: {
+          status: 'CLOSED',
+          lastWarnedAt: new Date(),
+          photoUrl: null,
+          afterPhotoUrl: null
+        }
+      });
+      // Also silence any ghost "הכל תקין" tasks in NEW/IN_PROGRESS
+      await prisma.task.updateMany({
+        where: {
+          tenantId,
+          status: { in: ['NEW', 'IN_PROGRESS'] },
+          customDefectName: { contains: 'הכל תקין' }
+        },
+        data: {
+          status: 'COMPLETED',
+          lastWarnedAt: new Date()
+        }
+      });
+      return NextResponse.json({ status: 'success', closedCount: closed.count });
     }
 
   if (action === 'FINISH_DEPT') {
