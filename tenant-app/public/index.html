@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
     <style>
+        html { scroll-behavior: smooth; }
         body {
             font-family: 'Assistant', sans-serif;
             background-color: #0f172a;
@@ -15,12 +16,12 @@
             overflow-x: hidden;
         }
         .glass-nav {
-            background: rgba(15, 23, 42, 0.85);
+            background: rgba(15, 23, 42, 0.88);
             backdrop-filter: blur(12px);
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
         .glass-card {
-            background: rgba(30, 41, 59, 0.7);
+            background: rgba(30, 41, 59, 0.72);
             backdrop-filter: blur(16px);
             border: 1px solid rgba(255, 255, 255, 0.1);
         }
@@ -38,7 +39,7 @@
             transform: translateY(-2px);
         }
         .input-glass {
-            background: rgba(15, 23, 42, 0.6);
+            background: rgba(15, 23, 42, 0.65);
             border: 1px solid rgba(255, 255, 255, 0.15);
             color: white;
             transition: all 0.3s ease;
@@ -48,6 +49,22 @@
             box-shadow: 0 0 15px rgba(99, 102, 241, 0.3);
             outline: none;
         }
+        @keyframes sceneFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        @keyframes scenePop {
+            0% { opacity: 0; transform: translateY(14px) scale(0.97); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes ringPulse {
+            0% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.55); }
+            70% { box-shadow: 0 0 0 16px rgba(99, 102, 241, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0); }
+        }
+        .scene-enter { animation: scenePop 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .float-slow { animation: sceneFloat 3.6s ease-in-out infinite; }
+        .pulse-ring { animation: ringPulse 2s infinite; }
     </style>
 </head>
 <body class="relative min-h-screen selection:bg-indigo-500 selection:text-white">
@@ -58,53 +75,62 @@
 
     <!-- Navigation -->
     <header class="glass-nav fixed top-0 w-full z-40">
-        <div class="container mx-auto px-6 h-20 flex items-center justify-between">
-            <div class="flex items-center gap-3">
+        <div class="container mx-auto px-4 md:px-6 h-20 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 shrink-0">
                 <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-pink-500 flex items-center justify-center shadow-lg">
                     <i class="fas fa-hotel text-white text-xl"></i>
                 </div>
-                <span class="text-2xl font-black tracking-wider text-white">HCL <span class="text-indigo-400 font-bold text-lg">SYSTEM</span></span>
+                <span class="text-xl md:text-2xl font-black tracking-wider text-white">HCL <span class="text-indigo-400 font-bold text-sm md:text-lg">SYSTEM</span></span>
             </div>
             
-            <nav class="hidden md:flex items-center gap-8 font-semibold text-gray-300">
-                <a href="#features" class="hover:text-white transition-colors">יתרונות</a>
-                <a href="#contact" class="hover:text-white transition-colors">צור קשר</a>
-                <button type="button" onclick="openTermsModal()" class="hover:text-indigo-300 transition-colors text-xs font-bold underline">תנאי שימוש והסכם רישיון</button>
+            <nav class="hidden lg:flex items-center gap-6 font-semibold text-gray-300 text-sm">
+                <a href="#how-it-works" class="hover:text-white transition-colors" data-i18n="navVideo">סרטון הדרכה</a>
+                <a href="#infographic" class="hover:text-white transition-colors" data-i18n="navInfographic">איך זה עובד?</a>
+                <a href="#features" class="hover:text-white transition-colors" data-i18n="navFeatures">יתרונות</a>
+                <a href="#contact" class="hover:text-white transition-colors" data-i18n="navContact">צור קשר</a>
+                <button type="button" onclick="openTermsModal()" class="hover:text-indigo-300 transition-colors text-xs font-bold underline" data-i18n="navTerms">תנאי שימוש והסכם רישיון</button>
             </nav>
 
-            <div class="flex items-center gap-4">
-                <button onclick="openLoginModal()" class="px-5 py-2.5 rounded-xl border border-white/20 hover:bg-white/10 text-white font-bold transition-all text-sm shadow-sm flex items-center gap-2">
+            <div class="flex items-center gap-2 md:gap-3 shrink-0">
+                <!-- Language Switcher (HE / EN) -->
+                <div class="flex items-center bg-slate-800/90 border border-white/15 rounded-xl p-1 text-xs font-black">
+                    <button type="button" id="langBtnHe" onclick="setLang('he')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white transition-all">עברית</button>
+                    <button type="button" id="langBtnEn" onclick="setLang('en')" class="px-2.5 py-1.5 rounded-lg text-gray-300 hover:text-white transition-all">EN</button>
+                </div>
+
+                <button onclick="openLoginModal()" class="px-3.5 md:px-5 py-2.5 rounded-xl border border-white/20 hover:bg-white/10 text-white font-bold transition-all text-xs md:text-sm shadow-sm flex items-center gap-2">
                     <i class="fas fa-lock text-xs text-indigo-400"></i>
-                    <span>התחברות למערכת</span>
+                    <span data-i18n="navLogin">התחברות למערכת</span>
                 </button>
             </div>
         </div>
     </header>
 
     <!-- Hero Section -->
-    <section class="pt-32 pb-20 overflow-hidden">
-        <div class="container mx-auto px-6 grid lg:grid-cols-2 gap-12 items-center">
+    <section class="pt-28 md:pt-32 pb-16 overflow-hidden">
+        <div class="container mx-auto px-4 md:px-6 grid lg:grid-cols-2 gap-12 items-center">
             
             <!-- Hero Text -->
-            <div class="text-right">
-                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 text-sm font-semibold mb-6">
-                    <i class="fas fa-star text-xs"></i>
-                    <span>המערכת המובילה לניהול אחזקה וניקיון</span>
+            <div id="heroTextCol" class="text-right">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs md:text-sm font-semibold mb-6">
+                    <i class="fas fa-star text-xs text-amber-400"></i>
+                    <span data-i18n="heroBadge">המערכת המובילה לניהול אחזקה, בקרת איכות וניקיון</span>
                 </div>
                 <h1 class="text-4xl md:text-6xl font-extrabold mb-6 leading-tight text-white">
-                    ניהול תקלות ומשימות <br>
-                    <span class="gradient-text">חכם, מהיר ואוטונומי</span>
+                    <span data-i18n="heroTitle1">ניהול תקלות ומשימות</span> <br>
+                    <span class="gradient-text" data-i18n="heroTitle2">חכם, מהיר ואוטונומי</span>
                 </h1>
-                <p class="text-lg text-gray-300 mb-8 max-w-xl leading-relaxed">
-                    HCL SaaS מאפשרת לנהל את צוותי האחזקה, הניקיון והשירות במלונות, בתי חולים ומבני ציבור בצורה יעילה, דיגיטלית ופשוטה — ללא צורך בהתקנות או חיבור למערכות הפנימיות.
+                <p class="text-base md:text-lg text-gray-300 mb-8 max-w-xl leading-relaxed" data-i18n="heroSubtitle">
+                    HCL SaaS מאפשרת לנהל את צוותי האחזקה, הניקיון והשירות במלונות, בתי חולים ומבני ציבור בצורה יעילה, דיגיטלית ופשוטה — מדיווח ב-QR תוך 5 שניות ועד אישור צילום "אחרי" ותרגום אוטומטי ל-4 שפות.
                 </p>
-                <div class="flex flex-wrap gap-4">
-                    <a href="#contact" class="btn-gradient px-8 py-4 rounded-xl font-bold text-lg text-white shadow-lg flex items-center gap-2">
-                        <span>התחל ניסיון חינם</span>
-                        <i class="fas fa-arrow-left text-sm"></i>
+                <div class="flex flex-wrap gap-3 md:gap-4">
+                    <a href="#contact" class="btn-gradient px-7 py-4 rounded-xl font-bold text-base md:text-lg text-white shadow-lg flex items-center gap-2">
+                        <span data-i18n="heroCtaPrimary">התחל ניסיון חינם</span>
+                        <i id="heroArrowIcon" class="fas fa-arrow-left text-sm"></i>
                     </a>
-                    <a href="#features" class="glass-card px-8 py-4 rounded-xl font-bold text-lg text-gray-200 hover:bg-white/10 transition-colors">
-                        למידע נוסף
+                    <a href="#how-it-works" onclick="setTimeout(() => playVideo(true), 250)" class="glass-card px-6 py-4 rounded-xl font-bold text-base md:text-lg text-indigo-200 hover:bg-white/10 border border-indigo-400/40 transition-colors flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-full bg-indigo-500 text-white flex items-center justify-center text-xs"><i class="fas fa-play"></i></span>
+                        <span data-i18n="heroCtaVideo">איך זה עובד? (וידאו 60 שניות)</span>
                     </a>
                 </div>
             </div>
@@ -118,70 +144,68 @@
                     <!-- Form Section -->
                     <div id="formSection" class="relative z-10">
                         <div class="text-center mb-5">
-                            <span class="inline-block bg-gradient-to-r from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 text-indigo-300 text-xs px-3 py-1 rounded-full font-bold mb-2">
+                            <span class="inline-block bg-gradient-to-r from-indigo-500/20 to-purple-500/20 border border-indigo-500/30 text-indigo-300 text-xs px-3 py-1 rounded-full font-bold mb-2" data-i18n="formBadge">
                                 ⭐ פתיחת סביבת עבודה
                             </span>
-                            <h3 class="text-2xl md:text-3xl font-black text-white">התחל ניסיון חינם (TRIAL)</h3>
-                            <p class="text-gray-300 text-xs md:text-sm mt-1">מלאו את הפרטים ונפתח עבורכם סביבת התנסות מיידית</p>
+                            <h3 class="text-2xl md:text-3xl font-black text-white" data-i18n="formTitle">התחל ניסיון חינם (TRIAL)</h3>
+                            <p class="text-gray-300 text-xs md:text-sm mt-1" data-i18n="formSubtitle">מלאו את הפרטים ונפתח עבורכם סביבת התנסות מיידית</p>
                         </div>
                         
                         <form id="leadForm" class="space-y-3.5" onsubmit="submitLead(event)">
                             <div>
-                                <label class="block text-xs font-bold text-gray-300 mb-1 text-right">שם איש קשר *</label>
-                                <input type="text" id="name" required placeholder="ישראל ישראלי" class="w-full input-glass rounded-xl px-4 py-3 text-right text-sm" dir="rtl">
+                                <label class="block text-xs font-bold text-gray-300 mb-1" data-i18n="labelName">שם איש קשר *</label>
+                                <input type="text" id="name" required placeholder="ישראל ישראלי" class="w-full input-glass rounded-xl px-4 py-3 text-sm">
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-xs font-bold text-gray-300 mb-1 text-right">טלפון ליצירת קשר *</label>
-                                    <input type="tel" id="phone" required placeholder="050-1234567" class="w-full input-glass rounded-xl px-4 py-3 text-right font-mono text-sm" dir="rtl">
+                                    <label class="block text-xs font-bold text-gray-300 mb-1" data-i18n="labelPhone">טלפון ליצירת קשר *</label>
+                                    <input type="tel" id="phone" required placeholder="050-1234567" class="w-full input-glass rounded-xl px-4 py-3 font-mono text-sm">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-bold text-gray-300 mb-1 text-right">שם המלון / חברה *</label>
-                                    <input type="text" id="company" required placeholder="מלון נוף / חברת ניהול" class="w-full input-glass rounded-xl px-4 py-3 text-right text-sm" dir="rtl">
+                                    <label class="block text-xs font-bold text-gray-300 mb-1" data-i18n="labelCompany">שם המלון / חברה *</label>
+                                    <input type="text" id="company" required placeholder="מלון נוף / חברת ניהול" class="w-full input-glass rounded-xl px-4 py-3 text-sm">
                                 </div>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-gray-300 mb-1 text-right">אימייל לקבלת פרטי גישה *</label>
-                                <input type="email" id="email" required placeholder="name@hotel.co.il" class="w-full input-glass rounded-xl px-4 py-3 text-right text-sm" dir="rtl">
+                                <label class="block text-xs font-bold text-gray-300 mb-1" data-i18n="labelEmail">אימייל לקבלת פרטי גישה *</label>
+                                <input type="email" id="email" required placeholder="name@hotel.co.il" class="w-full input-glass rounded-xl px-4 py-3 text-sm" dir="ltr">
                             </div>
 
                             <!-- License Agreement & Terms Box -->
-                            <div class="bg-indigo-950/90 p-3.5 rounded-2xl border border-indigo-500/40 text-right space-y-2 text-xs text-gray-200 mt-2" dir="rtl">
+                            <div class="bg-indigo-950/90 p-3.5 rounded-2xl border border-indigo-500/40 space-y-2 text-xs text-gray-200 mt-2">
                                 <label class="flex items-start gap-2.5 cursor-pointer font-medium">
                                     <input type="checkbox" id="termsAgree" required checked class="mt-0.5 rounded accent-indigo-500 w-4 h-4 shrink-0 cursor-pointer">
                                     <span class="text-[12px] leading-tight text-indigo-100 font-bold">
-                                        אני מאשר/ת את <button type="button" onclick="openTermsModal()" class="text-indigo-300 underline font-black hover:text-white mx-0.5 inline">הסכם הרישיון ותנאי השימוש</button> של מערכת HCL.
+                                        <span data-i18n="termsPrefix">אני מאשר/ת את</span>
+                                        <button type="button" onclick="openTermsModal()" class="text-indigo-300 underline font-black hover:text-white mx-0.5 inline" data-i18n="termsLink">הסכם הרישיון ותנאי השימוש</button>
+                                        <span data-i18n="termsSuffix">של מערכת HCL.</span>
                                     </span>
                                 </label>
-                                <div class="text-[11px] text-gray-300 pr-6 space-y-1 leading-normal border-t border-indigo-500/20 pt-1.5 font-normal">
-                                    <div class="flex items-center gap-1.5"><i class="fas fa-check text-emerald-400 text-[10px]"></i><span>מערכת ענן אוטונומית חיצונית ללא גישה לנתוני המוסד</span></div>
-                                    <div class="flex items-center gap-1.5"><i class="fas fa-check text-emerald-400 text-[10px]"></i><span>תמונות נמחקות אוטומטית ולצמיתות לאחר 15 יום לחיסכון במקום</span></div>
-                                    <div class="flex items-center gap-1.5"><i class="fas fa-check text-emerald-400 text-[10px]"></i><span>שירות SaaS בתשלום לניהול אחזקה וצוותי שטח</span></div>
+                                <div class="text-[11px] text-gray-300 space-y-1 leading-normal border-t border-indigo-500/20 pt-1.5 font-normal">
+                                    <div class="flex items-center gap-1.5"><i class="fas fa-check text-emerald-400 text-[10px]"></i><span data-i18n="termsBullet1">מערכת ענן אוטונומית חיצונית ללא גישה לנתוני המוסד</span></div>
+                                    <div class="flex items-center gap-1.5"><i class="fas fa-check text-emerald-400 text-[10px]"></i><span data-i18n="termsBullet2">תמונות נמחקות אוטומטית ולצמיתות לאחר 15 יום לחיסכון במקום</span></div>
+                                    <div class="flex items-center gap-1.5"><i class="fas fa-check text-emerald-400 text-[10px]"></i><span data-i18n="termsBullet3">שירות SaaS בתשלום לניהול אחזקה וצוותי שטח</span></div>
                                 </div>
                             </div>
 
                             <button type="submit" id="submitBtn" class="w-full btn-gradient py-4 rounded-2xl font-black text-base md:text-lg mt-2 flex justify-center items-center gap-2 text-white shadow-lg hover:shadow-indigo-500/40 transition-all">
-                                <span>פתח חשבון ניסיון חינם</span>
+                                <span data-i18n="submitLeadBtn">פתח חשבון ניסיון חינם</span>
                                 <i class="fas fa-arrow-left text-sm"></i>
                             </button>
                         </form>
                     </div>
 
                     <!-- Clean, Dedicated Success Message -->
-                    <div id="successMsg" class="hidden flex-col items-center justify-center py-8 px-4 text-center relative z-10" dir="rtl">
+                    <div id="successMsg" class="hidden flex-col items-center justify-center py-8 px-4 text-center relative z-10">
                         <div class="w-20 h-20 bg-emerald-500/20 rounded-3xl flex items-center justify-center mb-5 text-emerald-400 text-4xl border border-emerald-500/40 shadow-xl">
                             <i class="fas fa-check-circle"></i>
                         </div>
-                        <h4 class="text-2xl md:text-3xl font-black text-emerald-400 mb-2">תודה רבה! הבקשה התקבלה</h4>
-                        <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-sm mb-6">
+                        <h4 class="text-2xl md:text-3xl font-black text-emerald-400 mb-2" data-i18n="successTitle">תודה רבה! הבקשה התקבלה</h4>
+                        <p class="text-gray-200 text-sm md:text-base leading-relaxed max-w-sm mb-6" data-i18n="successBody">
                             פרטיך נקלטו בהצלחה. נציגנו יפתח עבורך את סביבת ההתנסות (TRIAL) וייצור איתך קשר בהקדם.
                         </p>
-                        <div class="w-full bg-emerald-950/60 border border-emerald-500/30 p-3 rounded-xl text-xs text-emerald-200 mb-6 text-right">
-                            <i class="fas fa-shield-alt ml-1 text-emerald-400"></i>
-                            <strong>הסכם הרישיון אושר:</strong> המערכת פועלת כסביבת ענן עצמאית ומאובטחת.
-                        </div>
                         <button onclick="resetForm()" class="px-6 py-2.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-xl text-xs md:text-sm font-bold text-white transition-all">
-                            <i class="fas fa-redo-alt ml-2 text-xs"></i>שליחת פנייה נוספת
+                            <i class="fas fa-redo-alt ml-2 text-xs"></i><span data-i18n="successReset">שליחת פנייה נוספת</span>
                         </button>
                     </div>
                 </div>
@@ -189,45 +213,281 @@
         </div>
     </section>
 
+    <!-- KPI & Trust Strip -->
+    <section class="py-6 border-y border-white/10 bg-slate-900/60">
+        <div class="container mx-auto px-4 md:px-6 grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                <div class="text-2xl md:text-3xl font-black text-indigo-400">5s</div>
+                <div class="text-xs text-gray-300 font-bold mt-1" data-i18n="kpi1">דיווח תקלה בסריקת QR</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                <div class="text-2xl md:text-3xl font-black text-purple-400">4</div>
+                <div class="text-xs text-gray-300 font-bold mt-1" data-i18n="kpi2">שפות בתרגום אוטומטי (HE/EN/RU/AR)</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                <div class="text-2xl md:text-3xl font-black text-emerald-400">0</div>
+                <div class="text-xs text-gray-300 font-bold mt-1" data-i18n="kpi3">התקנות IT או חיבור לרשת פנימית</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+                <div class="text-2xl md:text-3xl font-black text-amber-400">48h</div>
+                <div class="text-xs text-gray-300 font-bold mt-1" data-i18n="kpi4">התראת חריגה אוטומטית לטלגרם</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10 col-span-2 md:col-span-1">
+                <div class="text-2xl md:text-3xl font-black text-pink-400">15d</div>
+                <div class="text-xs text-gray-300 font-bold mt-1" data-i18n="kpi5">מחיקת תמונות אוטומטית לפרטיות</div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Animated Tutorial Video Section -->
+    <section id="how-it-works" class="py-16 md:py-20 relative">
+        <div class="container mx-auto px-4 md:px-6 max-w-5xl">
+            <div class="text-center mb-10">
+                <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs font-black mb-3">
+                    <i class="fas fa-film"></i>
+                    <span data-i18n="vidSectionBadge">סרטון הדרכה אינטראקטיבי</span>
+                </span>
+                <h2 class="text-3xl md:text-5xl font-black text-white mb-3" data-i18n="vidSectionTitle">איך המערכת עובדת ב-60 שניות</h2>
+                <p class="text-gray-300 text-sm md:text-base max-w-2xl mx-auto" data-i18n="vidSectionDesc">
+                    לחצו Play כדי לצפות בהסבר חזותי של שלבי העבודה — מהרגע שתקלה מתגלה בשטח ועד שהיא מתוקנת ומאושרת ע"י המנהל.
+                </p>
+            </div>
+
+            <!-- Cinema Player Frame -->
+            <div class="rounded-3xl overflow-hidden shadow-2xl border border-indigo-500/40 bg-slate-950 relative">
+                <!-- Player Top Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 md:px-6 py-3 bg-slate-900/95 border-b border-white/10">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                        <span id="vidSceneBadge" class="text-xs font-black text-indigo-300 mx-2">01 / 05</span>
+                        <span id="vidSceneHeader" class="text-xs md:text-sm font-bold text-white"></span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleLang()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-indigo-200 transition-colors">
+                            <i class="fas fa-globe mx-1"></i><span id="vidLangIndicator">English Version</span>
+                        </button>
+                        <button type="button" onclick="togglePlayVideo()" id="vidTopPlayBtn" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-black text-white transition-colors flex items-center gap-1.5">
+                            <i id="vidTopPlayIcon" class="fas fa-play"></i>
+                            <span id="vidTopPlayLabel">Play</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 16:9 Animated Visual Stage -->
+                <div class="relative min-h-[340px] md:min-h-[410px] bg-gradient-to-br from-slate-900 via-[#1a1845] to-slate-950 p-5 md:p-10 flex flex-col justify-between overflow-hidden">
+                    <div class="absolute -top-24 -right-24 w-64 h-64 bg-indigo-500/15 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-purple-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <!-- Dynamic Scene Graphic Container -->
+                    <div id="vidStage" class="relative z-10 flex-grow flex items-center justify-center my-2"></div>
+
+                    <!-- Subtitle / Narration Caption Bar -->
+                    <div class="relative z-10 mt-4 bg-black/65 backdrop-blur-md border border-white/15 rounded-2xl px-4 md:px-6 py-3.5 text-center shadow-xl">
+                        <div id="vidSubtitleTitle" class="text-xs md:text-sm font-black text-indigo-300 mb-1"></div>
+                        <p id="vidSubtitleText" class="text-sm md:text-lg font-bold text-white leading-snug"></p>
+                    </div>
+                </div>
+
+                <!-- Progress Bar & Chapter Scrubber -->
+                <div class="bg-slate-900 px-4 md:px-6 py-4 border-t border-white/10 space-y-3">
+                    <!-- Linear Progress -->
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="vidProgressFill" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-100" style="width: 0%"></div>
+                    </div>
+
+                    <!-- Controls + 5 Clickable Chapters -->
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="prevScene()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center text-xs transition-colors" title="Previous">
+                                <i class="fas fa-step-backward"></i>
+                            </button>
+                            <button type="button" onclick="togglePlayVideo()" id="vidMainPlayBtn" class="px-4 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-xs flex items-center gap-2 transition-colors">
+                                <i id="vidMainPlayIcon" class="fas fa-play"></i>
+                                <span id="vidMainPlayText">הפעל וידאו</span>
+                            </button>
+                            <button type="button" onclick="nextScene()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-white flex items-center justify-center text-xs transition-colors" title="Next">
+                                <i class="fas fa-step-forward"></i>
+                            </button>
+                        </div>
+
+                        <div id="vidChapterBtns" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Visual End-to-End Infographic Section -->
+    <section id="infographic" class="py-16 md:py-20 bg-slate-900/40 border-y border-white/5">
+        <div class="container mx-auto px-4 md:px-6">
+            <div class="text-center mb-14">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/30 text-purple-300 text-xs font-black mb-3" data-i18n="infoBadge">
+                    מדריך ויזואלי שלב-אחר-שלב
+                </span>
+                <h2 class="text-3xl md:text-5xl font-black text-white mb-3" data-i18n="infoTitle">תהליך העבודה מקצה לקצה (אינפוגרפיקה)</h2>
+                <p class="text-gray-300 text-sm md:text-base max-w-2xl mx-auto" data-i18n="infoDesc">
+                    שפה אחת פשוטה שכל עובד, מפקח ומנהל מבין תוך דקות — מהטלפון או מהדפדפן.
+                </p>
+            </div>
+
+            <!-- 5-Step Connected Pipeline -->
+            <div class="grid md:grid-cols-5 gap-4 relative mb-16">
+                <!-- Step 1 -->
+                <div class="glass-card p-5 rounded-3xl border border-indigo-500/30 relative flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white font-black flex items-center justify-center text-sm shadow-lg">1</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300" data-i18n="step1Tag">שטח / אורח</span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-300 flex items-center justify-center text-2xl mb-3">
+                            <i class="fas fa-qrcode"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-white mb-2" data-i18n="step1Title">דיווח מהיר או בקרה</h3>
+                        <p class="text-xs text-gray-300 leading-relaxed" data-i18n="step1Body">
+                            מפקח בודק חדרים באפליקציית PWA (עם קוד PIN), או שעובד/אורח סורק QR בקיר ומצלם תקלה תוך 5 שניות.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="glass-card p-5 rounded-3xl border border-purple-500/30 relative flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="w-9 h-9 rounded-xl bg-purple-600 text-white font-black flex items-center justify-center text-sm shadow-lg">2</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300" data-i18n="step2Tag">AI חכם</span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-purple-500/20 text-purple-300 flex items-center justify-center text-2xl mb-3">
+                            <i class="fas fa-language"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-white mb-2" data-i18n="step2Title">ניתוב ותרגום אוטומטי</h3>
+                        <p class="text-xs text-gray-300 leading-relaxed" data-i18n="step2Body">
+                            המערכת משייכת תקלת חשמל לחשמלאי ותקלת מיזוג לצוות מיזוג — ומתרגמת לעברית, אנגלית, רוסית וערבית.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="glass-card p-5 rounded-3xl border border-pink-500/30 relative flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="w-9 h-9 rounded-xl bg-pink-600 text-white font-black flex items-center justify-center text-sm shadow-lg">3</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-pink-500/20 text-pink-300" data-i18n="step3Tag">מנהל</span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-pink-500/20 text-pink-300 flex items-center justify-center text-2xl mb-3">
+                            <i class="fas fa-desktop"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-white mb-2" data-i18n="step3Title">בקרה ושליחה לביצוע</h3>
+                        <p class="text-xs text-gray-300 leading-relaxed" data-i18n="step3Body">
+                            המנהל רואה הכל במסך אחד (כרטיסיות/טבלה + נקודות ביומן), ושולח ב-1 קליק ל-Worker App או להדפסה ב-A4.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 4 -->
+                <div class="glass-card p-5 rounded-3xl border border-amber-500/30 relative flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="w-9 h-9 rounded-xl bg-amber-600 text-white font-black flex items-center justify-center text-sm shadow-lg">4</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300" data-i18n="step4Tag">צוות שטח</span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-2xl mb-3">
+                            <i class="fas fa-bell"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-white mb-2" data-i18n="step4Title">התראה קולית וביצוע</h3>
+                        <p class="text-xs text-gray-300 leading-relaxed" data-i18n="step4Body">
+                            העובד מקבל התראת Push + פעמון קולי ברור בשפת האם שלו, מבצע את התיקון ומצלם תמונת "אחרי".
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Step 5 -->
+                <div class="glass-card p-5 rounded-3xl border border-emerald-500/30 relative flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center text-sm shadow-lg">5</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300" data-i18n="step5Tag">סגירה ודוח</span>
+                        </div>
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-2xl mb-3">
+                            <i class="fas fa-check-double"></i>
+                        </div>
+                        <h3 class="text-lg font-black text-white mb-2" data-i18n="step5Title">אימות, SLA ודוחות</h3>
+                        <p class="text-xs text-gray-300 leading-relaxed" data-i18n="step5Body">
+                            המנהל משווה לפני/אחרי ומאשר (או מחזיר לתיקון חוזר). חריגות מעל 48 שעות נשלחות אוטומטית לטלגרם.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4 Roles Guide Cards -->
+            <div class="text-center mb-8">
+                <h3 class="text-2xl md:text-3xl font-black text-white" data-i18n="rolesTitle">איך כל תפקיד משתמש במערכת?</h3>
+            </div>
+            <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div class="glass-card p-6 rounded-3xl border border-white/10">
+                    <div class="text-indigo-400 text-2xl mb-3"><i class="fas fa-camera"></i></div>
+                    <h4 class="font-black text-white text-lg mb-2" data-i18n="role1Title">1. אורח / עובד כללי (QR)</h4>
+                    <p class="text-xs text-gray-300 leading-relaxed" data-i18n="role1Desc">סורק ברקוד מהקיר ללא סיסמה וללא התקנה, בוחר תקלה + תמונה, והקריאה קופצת מיד בראש לוח המנהל עם התראת Telegram.</p>
+                </div>
+                <div class="glass-card p-6 rounded-3xl border border-white/10">
+                    <div class="text-purple-400 text-2xl mb-3"><i class="fas fa-clipboard-check"></i></div>
+                    <h4 class="font-black text-white text-lg mb-2" data-i18n="role2Title">2. מפקח קומה (Inspector)</h4>
+                    <p class="text-xs text-gray-300 leading-relaxed" data-i18n="role2Desc">נכנס ב-QR מאובטח עם קוד PIN אישי (מוגבל לכמות מכשירים בחבילה), בוחר מחלקה וחדר ומדווח על מספר תקלות יחד בלחיצה.</p>
+                </div>
+                <div class="glass-card p-6 rounded-3xl border border-white/10">
+                    <div class="text-amber-400 text-2xl mb-3"><i class="fas fa-tools"></i></div>
+                    <h4 class="font-black text-white text-lg mb-2" data-i18n="role3Title">3. עובד תחזוקה / ניקיון</h4>
+                    <p class="text-xs text-gray-300 leading-relaxed" data-i18n="role3Desc">מקבל התראת Push קולית גם כשהטלפון נעול, רואה את המשימה והתמונה בשפתו (עברית/רוסית/ערבית/אנגלית), מעדכן ומצלם סיום.</p>
+                </div>
+                <div class="glass-card p-6 rounded-3xl border border-emerald-500/20">
+                    <div class="text-emerald-400 text-2xl mb-3"><i class="fas fa-user-tie"></i></div>
+                    <h4 class="font-black text-white text-lg mb-2" data-i18n="role4Title">4. מנהל תפעול / אחזקה</h4>
+                    <p class="text-xs text-gray-300 leading-relaxed" data-i18n="role4Desc">מרכז שליטה מלא: סינון לפי מחלקה/יומן/חריגות 48h, הדפסת כרטיסי עבודה A4 מתורגמים, השוואת תמונות לפני/אחרי והפקת דוחות PDF/CSV.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
     <!-- Features -->
-    <section id="features" class="py-20 relative">
-        <div class="container mx-auto px-6">
-            <div class="text-center mb-16">
-                <h2 class="text-4xl font-bold mb-4 text-white">למה לבחור ב-HCL?</h2>
+    <section id="features" class="py-16 md:py-20 relative">
+        <div class="container mx-auto px-4 md:px-6">
+            <div class="text-center mb-14">
+                <h2 class="text-3xl md:text-4xl font-bold mb-4 text-white" data-i18n="featuresTitle">למה לבחור ב-HCL?</h2>
                 <div class="w-24 h-1 bg-gradient-to-r from-indigo-500 to-pink-500 mx-auto rounded-full"></div>
             </div>
             
-            <div class="grid md:grid-cols-3 gap-8" dir="rtl">
+            <div class="grid md:grid-cols-3 gap-8">
                 <!-- Feature 1 -->
-                <div class="glass-card p-8 rounded-3xl text-right hover:-translate-y-2 transition-transform duration-300">
+                <div class="glass-card p-8 rounded-3xl hover:-translate-y-2 transition-transform duration-300">
                     <div class="w-16 h-16 bg-indigo-500/20 rounded-2xl flex items-center justify-center text-indigo-400 text-2xl mb-6">
                         <i class="fas fa-qrcode"></i>
                     </div>
-                    <h3 class="text-xl font-bold mb-3 text-white">דיווח מהיר ב-QR</h3>
-                    <p class="text-gray-400 leading-relaxed text-sm">
-                        האורחים או הצוות יכולים לסרוק קוד QR ולדווח על תקלה ב-5 שניות ללא צורך בהורדת אפליקציה.
+                    <h3 class="text-xl font-bold mb-3 text-white" data-i18n="feat1Title">דיווח מהיר ב-QR</h3>
+                    <p class="text-gray-400 leading-relaxed text-sm" data-i18n="feat1Body">
+                        האורחים או הצוות יכולים לסרוק קוד QR ולדווח על תקלה ב-5 שניות ללא צורך בהורדת אפליקציה או כניסה עם סיסמה.
                     </p>
                 </div>
 
                 <!-- Feature 2 -->
-                <div class="glass-card p-8 rounded-3xl text-right hover:-translate-y-2 transition-transform duration-300">
+                <div class="glass-card p-8 rounded-3xl hover:-translate-y-2 transition-transform duration-300">
                     <div class="w-16 h-16 bg-purple-500/20 rounded-2xl flex items-center justify-center text-purple-400 text-2xl mb-6">
                         <i class="fas fa-mobile-alt"></i>
                     </div>
-                    <h3 class="text-xl font-bold mb-3 text-white">אפליקציית עובדים ומפקחים</h3>
-                    <p class="text-gray-400 leading-relaxed text-sm">
-                        צוות השטח מקבל משימות ישירות לנייד, מעדכן סטטוס בזמן אמת ומוסיף תמונות של התיקון.
+                    <h3 class="text-xl font-bold mb-3 text-white" data-i18n="feat2Title">אפליקציית עובדים ומפקחים (PWA)</h3>
+                    <p class="text-gray-400 leading-relaxed text-sm" data-i18n="feat2Body">
+                        צוות השטח מקבל משימות והתראות קוליות לנייד בשפת האם שלו, מעדכן סטטוס בזמן אמת ומוסיף תמונת אימות של התיקון.
                     </p>
                 </div>
 
                 <!-- Feature 3 -->
-                <div class="glass-card p-8 rounded-3xl text-right hover:-translate-y-2 transition-transform duration-300">
+                <div class="glass-card p-8 rounded-3xl hover:-translate-y-2 transition-transform duration-300">
                     <div class="w-16 h-16 bg-pink-500/20 rounded-2xl flex items-center justify-center text-pink-400 text-2xl mb-6">
                         <i class="fas fa-chart-pie"></i>
                     </div>
-                    <h3 class="text-xl font-bold mb-3 text-white">דשבורד מנהלים חכם</h3>
-                    <p class="text-gray-400 leading-relaxed text-sm">
-                        שליטה מלאה, דוחות, זמני תגובה, ניהול צוותים וקטגוריות מהמחשב או הטאבלט במשרד.
+                    <h3 class="text-xl font-bold mb-3 text-white" data-i18n="feat3Title">דשבורד מנהלים חכם וטלגרם</h3>
+                    <p class="text-gray-400 leading-relaxed text-sm" data-i18n="feat3Body">
+                        שליטה מלאה, דוחות מנהל, זמני תגובה, התראות אוטומטיות על חריגות מעל 48 שעות, וניהול צוותים ומערכות ממקום אחד.
                     </p>
                 </div>
             </div>
@@ -235,29 +495,828 @@
     </section>
 
     <!-- Footer -->
-    <footer class="glass-card border-t border-white/10 py-8 text-center mt-20">
+    <footer class="glass-card border-t border-white/10 py-8 text-center mt-12">
         <div class="text-gray-400 text-sm">
-            &copy; 2026 HCL System. כל הזכויות שמורות.
+            &copy; 2026 HCL System. <span data-i18n="footerRights">כל הזכויות שמורות.</span>
         </div>
-        <div class="mt-4 flex justify-center items-center gap-6 text-gray-400 text-xs">
-            <button type="button" onclick="openTermsModal()" class="hover:text-indigo-300 transition-colors underline font-bold"><i class="fas fa-file-contract ml-1"></i>תנאי שימוש והסכם רישיון</button>
+        <div class="mt-4 flex flex-wrap justify-center items-center gap-6 text-gray-400 text-xs">
+            <button type="button" onclick="openTermsModal()" class="hover:text-indigo-300 transition-colors underline font-bold"><i class="fas fa-file-contract ml-1"></i><span data-i18n="navTerms">תנאי שימוש והסכם רישיון</span></button>
             <span>•</span>
-            <a href="/superadmin.html" class="hover:text-indigo-400 transition-colors"><i class="fas fa-lock ml-1"></i>ניהול מערכת</a>
+            <button type="button" onclick="openRecoverModal('superadmin')" class="hover:text-indigo-300 transition-colors underline font-bold"><i class="fas fa-key ml-1"></i><span data-i18n="footerRecover">שחזור גישה / שכחתי סיסמה</span></button>
+            <span>•</span>
+            <a href="/superadmin.html" class="hover:text-indigo-400 transition-colors"><i class="fas fa-lock ml-1"></i><span data-i18n="footerSuperadmin">ניהול מערכת (Superadmin)</span></a>
         </div>
     </footer>
 
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-black/65 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-[#1e1b4b] border border-indigo-500/30 rounded-3xl max-w-sm w-full p-8 shadow-2xl relative">
+            <button onclick="closeLoginModal()" class="absolute top-4 left-4 text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
+            <div class="text-center mb-6">
+                <div class="w-16 h-16 bg-indigo-600/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-indigo-500/50">
+                    <i class="fas fa-user-lock text-2xl text-indigo-400"></i>
+                </div>
+                <h3 class="text-2xl font-bold text-white" data-i18n="loginModalTitle">התחברות למערכת</h3>
+                <p class="text-indigo-200 text-sm mt-1" data-i18n="loginModalSub">הזן שם משתמש / אימייל וסיסמה</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-bold text-indigo-200 mb-1" data-i18n="loginUserLabel">שם משתמש או אימייל</label>
+                    <input type="text" id="loginEmail" onkeydown="if(event.key==='Enter') submitLogin()" class="w-full p-3 input-glass rounded-xl font-bold" dir="ltr" placeholder="superadmin / name@company.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-indigo-200 mb-1" data-i18n="loginPwdLabel">סיסמה</label>
+                    <div class="relative">
+                        <input type="password" id="loginPwd" onkeydown="if(event.key==='Enter') submitLogin()" class="w-full p-3 input-glass rounded-xl font-bold pr-10" dir="ltr" placeholder="••••••••">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3 flex items-center text-indigo-300 hover:text-white transition-colors">
+                            <i id="eyeIcon" class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="loginError" class="hidden bg-red-500/20 border border-red-500/50 text-red-200 text-sm p-3 rounded-lg text-center font-bold">
+                    פרטי התחברות שגויים
+                </div>
+                
+                <div class="flex items-center justify-between pt-1 text-xs">
+                    <button type="button" onclick="closeLoginModal(); openRecoverModal('tenant');" class="text-indigo-300 hover:text-white underline font-bold transition-colors" data-i18n="forgotTenantBtn">שכחת סיסמה?</button>
+                    <button type="button" onclick="closeLoginModal(); openRecoverModal('superadmin');" class="text-amber-300 hover:text-amber-200 underline font-bold transition-colors" data-i18n="forgotSaBtn">שחזור סופראדמין</button>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <button id="loginBtn" onclick="submitLogin()" class="w-full btn-gradient text-white py-3 rounded-xl font-bold text-lg shadow-lg" data-i18n="loginSubmitBtn">
+                    התחבר
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Self-Service Access Recovery Modal (Tenant Admin & Superadmin) -->
+    <div id="recoverModal" class="fixed inset-0 bg-black/75 hidden z-50 flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-[#1e1b4b] border border-indigo-500/40 rounded-3xl max-w-md w-full p-6 md:p-7 shadow-2xl relative text-white">
+            <button type="button" onclick="closeRecoverModal()" class="absolute top-4 left-4 text-gray-400 hover:text-white transition text-xl"><i class="fas fa-times"></i></button>
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 text-xl">
+                    <i class="fas fa-key"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-black" data-i18n="recTitle">שחזור שם משתמש וסיסמה</h3>
+                    <p class="text-xs text-indigo-200" data-i18n="recSubtitle">אימות מהיר וקבלת פרטי גישה לטלגרם</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-slate-900/70 p-1 rounded-xl mb-4">
+                <button type="button" id="recTabTenant" onclick="setRecoverTab('tenant')" class="py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-all" data-i18n="recTabTenant">מנהל ארגון</button>
+                <button type="button" id="recTabSa" onclick="setRecoverTab('superadmin')" class="py-2 rounded-lg text-xs font-bold text-gray-300 hover:text-white transition-all" data-i18n="recTabSa">סופראדמין</button>
+            </div>
+
+            <div id="recStatusBox" class="hidden mb-3 p-3 rounded-xl text-xs font-bold"></div>
+
+            <!-- Step 1 -->
+            <div id="recStep1" class="space-y-3">
+                <div id="recTenantInputWrap">
+                    <label class="block text-xs font-bold text-indigo-200 mb-1" data-i18n="recIdLabel">אימייל, שם משתמש או טלפון:</label>
+                    <input type="text" id="recIdentifier" class="w-full p-3 input-glass rounded-xl font-bold text-sm" dir="ltr" placeholder="admin@hotel.co.il / 050-...">
+                </div>
+                <div id="recSaHintWrap" class="hidden bg-indigo-950/80 border border-indigo-500/30 rounded-xl p-3 text-xs text-indigo-100 space-y-1">
+                    <div data-i18n="recSaReminder">💡 <strong>תזכורת מהירה:</strong> שם המשתמש <code class="bg-black/30 px-1.5 py-0.5 rounded font-mono text-amber-300" dir="ltr">superadmin</code> תמיד פעיל גם אם הגדרת שם משתמש מותאם.</div>
+                    <div class="text-indigo-300" data-i18n="recSaSendNote">לחיצה מטה תשלח את שם המשתמש הנוכחי + קוד אימות לטלגרם הסופראדמין.</div>
+                </div>
+                <button type="button" id="recRequestBtn" onclick="sendRecoveryRequest()" class="w-full btn-gradient py-3 rounded-xl font-bold text-sm shadow-lg" data-i18n="recSendBtn">
+                    שלח קוד אימות לטלגרם
+                </button>
+            </div>
+
+            <!-- Step 2 -->
+            <div id="recStep2" class="hidden space-y-3 mt-3">
+                <div>
+                    <label class="block text-xs font-bold text-indigo-200 mb-1" data-i18n="recOtpLabel">קוד אימות (6 ספרות מטלגרם) או Recovery Key:</label>
+                    <input type="text" id="recOtpInput" class="w-full p-3 input-glass rounded-xl font-mono text-center text-lg tracking-widest" dir="ltr" placeholder="123456">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-indigo-200 mb-1" data-i18n="recNewPwdLabel">סיסמה חדשה:</label>
+                    <input type="password" id="recNewPwd" class="w-full p-3 input-glass rounded-xl text-sm" dir="ltr" placeholder="••••••">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-indigo-200 mb-1" data-i18n="recNewPwd2Label">אימות סיסמה חדשה:</label>
+                    <input type="password" id="recNewPwd2" class="w-full p-3 input-glass rounded-xl text-sm" dir="ltr" placeholder="••••••">
+                </div>
+                <button type="button" id="recVerifyBtn" onclick="verifyRecoveryOtp()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3 rounded-xl font-bold text-sm shadow-lg transition-all" data-i18n="recApplyBtn">
+                    אפס סיסמה ועבור להתחברות
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Terms & Licensing Agreement Modal -->
+    <div id="termsModal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4 backdrop-blur-md">
+        <div class="bg-[#1e1b4b] border border-indigo-500/40 rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl flex flex-col max-h-[90vh]">
+            <div class="flex justify-between items-center border-b border-indigo-500/30 pb-4 mb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600/30 flex items-center justify-center text-indigo-400 text-xl border border-indigo-500/30">
+                        <i class="fas fa-file-contract"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-white" data-i18n="termsModalTitle">תנאי שימוש והסכם רישיון למערכת HCL</h3>
+                        <p class="text-xs text-indigo-300">Software as a Service (SaaS) Licensing Agreement</p>
+                    </div>
+                </div>
+                <button onclick="closeTermsModal()" class="text-gray-400 hover:text-white text-2xl transition"><i class="fas fa-times"></i></button>
+            </div>
+
+            <div class="flex-grow overflow-y-auto space-y-4 text-gray-200 text-sm leading-relaxed pr-2">
+                <div class="bg-indigo-950/80 p-4 rounded-2xl border border-indigo-500/30 text-xs text-indigo-200" data-i18n="termsLegalNote">
+                    <strong>תקציר משפטי מחייב:</strong> שליחת טופס בקשה, יצירת ליד, התחברות או שימוש במערכת מהווים הסכמה אוטומטית, מלאה ובלתי מותנית לכל התנאים המפורטים להלן.
+                </div>
+
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-indigo-300 text-sm" data-i18n="terms1Title">1. מהות השירות ומודל המנוי (SaaS)</h4>
+                    <p class="text-gray-300 text-xs leading-normal" data-i18n="terms1Body">
+                        מערכת HCL פועלת כפלטפורמת ענן בתשלום שנועדה לסייע בארגון, ייעול, ניהול ותיעוד תחזוקת מבנים, בקרת ניקיון, ניהול צוותי שטח ומשימות תפעוליות עבור בתי מלון, מוסדות ומבני ציבור.
+                    </p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-indigo-300 text-sm" data-i18n="terms2Title">2. תשתית ענן עצמאית ואוטונומיה מוחלטת (Zero Internal Access)</h4>
+                    <p class="text-gray-300 text-xs leading-normal" data-i18n="terms2Body">
+                        המערכת פועלת באופן בלעדי על גבי שרתי אינטרנט וענן חיצוניים ומאובטחים ואינה מחוברת ואינה בעלת גישה כלשהי לרשתות או מאגרי המידע הפנימיים של הארגון.
+                    </p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-indigo-300 text-sm" data-i18n="terms3Title">3. מחיקה אוטומטית של תמונות ומדיה לאחר 15 ימים</h4>
+                    <p class="text-gray-300 text-xs leading-normal" data-i18n="terms3Body">
+                        כל התמונות המועלות במסגרת דיווח וטיפול בתקלות נמחקות באופן אוטומטי ולצמיתות לאחר 15 ימים ממועד העלאתן, ללא אפשרות לשחזור, לטובת פרטיות וייעול אחסון.
+                    </p>
+                </div>
+
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-indigo-300 text-sm" data-i18n="terms4Title">4. אבטחת מידע והגנת פרטיות</h4>
+                    <p class="text-gray-300 text-xs leading-normal" data-i18n="terms4Body">
+                        השירות מופעל תוך שימוש בפרוטוקולי הצפנה מאובטחים (SSL/TLS). פרטי הלקוחות והמשימות משמשים לצורך מתן השירות השוטף ואינם נמכרים לצד שלישי.
+                    </p>
+                </div>
+            </div>
+
+            <div class="border-t border-indigo-500/30 pt-4 mt-4 flex justify-end">
+                <button onclick="closeTermsModal()" class="btn-gradient text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-md" data-i18n="termsAgreeBtn">
+                    קראתי ואני מסכים/ה
+                </button>
+            </div>
+        </div>
+    </div>
+
     <script>
+        let currentLang = 'he';
+        let recoverTab = 'tenant';
+        let recoverTenantId = '';
+
+        const I18N = {
+            he: {
+                navVideo: 'סרטון הדרכה',
+                navInfographic: 'איך זה עובד?',
+                navFeatures: 'יתרונות',
+                navContact: 'צור קשר',
+                navTerms: 'תנאי שימוש והסכם רישיון',
+                navLogin: 'התחברות למערכת',
+                heroBadge: 'המערכת המובילה לניהול אחזקה, בקרת איכות וניקיון',
+                heroTitle1: 'ניהול תקלות ומשימות',
+                heroTitle2: 'חכם, מהיר ואוטונומי',
+                heroSubtitle: 'HCL SaaS מאפשרת לנהל את צוותי האחזקה, הניקיון והשירות במלונות, בתי חולים ומבני ציבור בצורה יעילה, דיגיטלית ופשוטה — מדיווח ב-QR תוך 5 שניות ועד אישור צילום "אחרי" ותרגום אוטומטי ל-4 שפות.',
+                heroCtaPrimary: 'התחל ניסיון חינם',
+                heroCtaVideo: 'איך זה עובד? (וידאו 60 שניות)',
+                formBadge: '⭐ פתיחת סביבת עבודה',
+                formTitle: 'התחל ניסיון חינם (TRIAL)',
+                formSubtitle: 'מלאו את הפרטים ונפתח עבורכם סביבת התנסות מיידית',
+                labelName: 'שם איש קשר *',
+                labelPhone: 'טלפון ליצירת קשר *',
+                labelCompany: 'שם המלון / חברה *',
+                labelEmail: 'אימייל לקבלת פרטי גישה *',
+                termsPrefix: 'אני מאשר/ת את',
+                termsLink: 'הסכם הרישיון ותנאי השימוש',
+                termsSuffix: 'של מערכת HCL.',
+                termsBullet1: 'מערכת ענן אוטונומית חיצונית ללא גישה לנתוני המוסד',
+                termsBullet2: 'תמונות נמחקות אוטומטית ולצמיתות לאחר 15 יום לחיסכון במקום',
+                termsBullet3: 'שירות SaaS בתשלום לניהול אחזקה וצוותי שטח',
+                submitLeadBtn: 'פתח חשבון ניסיון חינם',
+                successTitle: 'תודה רבה! הבקשה התקבלה',
+                successBody: 'פרטיך נקלטו בהצלחה. נציגנו יפתח עבורך את סביבת ההתנסות (TRIAL) וייצור איתך קשר בהקדם.',
+                successReset: 'שליחת פנייה נוספת',
+                kpi1: 'דיווח תקלה בסריקת QR',
+                kpi2: 'שפות בתרגום אוטומטי (HE/EN/RU/AR)',
+                kpi3: 'התקנות IT או חיבור לרשת פנימית',
+                kpi4: 'התראת חריגה אוטומטית לטלגרם',
+                kpi5: 'מחיקת תמונות אוטומטית לפרטיות',
+                vidSectionBadge: 'סרטון הדרכה אינטראקטיבי',
+                vidSectionTitle: 'איך המערכת עובדת ב-60 שניות',
+                vidSectionDesc: 'לחצו Play כדי לצפות בהסבר חזותי של שלבי העבודה — מהרגע שתקלה מתגלה בשטח ועד שהיא מתוקנת ומאושרת ע"י המנהל.',
+                infoBadge: 'מדריך ויזואלי שלב-אחר-שלב',
+                infoTitle: 'תהליך העבודה מקצה לקצה (אינפוגרפיקה)',
+                infoDesc: 'שפה אחת פשוטה שכל עובד, מפקח ומנהל מבין תוך דקות — מהטלפון או מהדפדפן.',
+                step1Tag: 'שטח / אורח', step1Title: 'דיווח מהיר או בקרה',
+                step1Body: 'מפקח בודק חדרים באפליקציית PWA (עם קוד PIN), או שעובד/אורח סורק QR בקיר ומצלם תקלה תוך 5 שניות.',
+                step2Tag: 'AI חכם', step2Title: 'ניתוב ותרגום אוטומטי',
+                step2Body: 'המערכת משייכת תקלת חשמל לחשמלאי ותקלת מיזוג לצוות מיזוג — ומתרגמת לעברית, אנגלית, רוסית וערבית.',
+                step3Tag: 'מנהל', step3Title: 'בקרה ושליחה לביצוע',
+                step3Body: 'המנהל רואה הכל במסך אחד (כרטיסיות/טבלה + נקודות ביומן), ושולח ב-1 קליק ל-Worker App או להדפסה ב-A4.',
+                step4Tag: 'צוות שטח', step4Title: 'התראה קולית וביצוע',
+                step4Body: 'העובד מקבל התראת Push + פעמון קולי ברור בשפת האם שלו, מבצע את התיקון ומצלם תמונת "אחרי".',
+                step5Tag: 'סגירה ודוח', step5Title: 'אימות, SLA ודוחות',
+                step5Body: 'המנהל משווה לפני/אחרי ומאשר (או מחזיר לתיקון חוזר). חריגות מעל 48 שעות נשלחות אוטומטית לטלגרם.',
+                rolesTitle: 'איך כל תפקיד משתמש במערכת?',
+                role1Title: '1. אורח / עובד כללי (QR)',
+                role1Desc: 'סורק ברקוד מהקיר ללא סיסמה וללא התקנה, בוחר תקלה + תמונה, והקריאה קופצת מיד בראש לוח המנהל עם התראת Telegram.',
+                role2Title: '2. מפקח קומה (Inspector)',
+                role2Desc: 'נכנס ב-QR מאובטח עם קוד PIN אישי (מוגבל לכמות מכשירים בחבילה), בוחר מחלקה וחדר ומדווח על מספר תקלות יחד בלחיצה.',
+                role3Title: '3. עובד תחזוקה / ניקיון',
+                role3Desc: 'מקבל התראת Push קולית גם כשהטלפון נעול, רואה את המשימה והתמונה בשפתו (עברית/רוסית/ערבית/אנגלית), מעדכן ומצלם סיום.',
+                role4Title: '4. מנהל תפעול / אחזקה',
+                role4Desc: 'מרכז שליטה מלא: סינון לפי מחלקה/יומן/חריגות 48h, הדפסת כרטיסי עבודה A4 מתורגמים, השוואת תמונות לפני/אחרי והפקת דוחות PDF/CSV.',
+                featuresTitle: 'למה לבחור ב-HCL?',
+                feat1Title: 'דיווח מהיר ב-QR',
+                feat1Body: 'האורחים או הצוות יכולים לסרוק קוד QR ולדווח על תקלה ב-5 שניות ללא צורך בהורדת אפליקציה או כניסה עם סיסמה.',
+                feat2Title: 'אפליקציית עובדים ומפקחים (PWA)',
+                feat2Body: 'צוות השטח מקבל משימות והתראות קוליות לנייד בשפת האם שלו, מעדכן סטטוס בזמן אמת ומוסיף תמונת אימות של התיקון.',
+                feat3Title: 'דשבורד מנהלים חכם וטלגרם',
+                feat3Body: 'שליטה מלאה, דוחות מנהל, זמני תגובה, התראות אוטומטיות על חריגות מעל 48 שעות, וניהול צוותים ומערכות ממקום אחד.',
+                footerRights: 'כל הזכויות שמורות.',
+                footerRecover: 'שחזור גישה / שכחתי סיסמה',
+                footerSuperadmin: 'ניהול מערכת (Superadmin)',
+                loginModalTitle: 'התחברות למערכת',
+                loginModalSub: 'הזן שם משתמש / אימייל וסיסמה',
+                loginUserLabel: 'שם משתמש או אימייל',
+                loginPwdLabel: 'סיסמה',
+                forgotTenantBtn: 'שכחת סיסמה?',
+                forgotSaBtn: 'שחזור סופראדמין',
+                loginSubmitBtn: 'התחבר',
+                recTitle: 'שחזור שם משתמש וסיסמה',
+                recSubtitle: 'אימות מהיר וקבלת פרטי גישה לטלגרם',
+                recTabTenant: 'מנהל ארגון',
+                recTabSa: 'סופראדמין',
+                recIdLabel: 'אימייל, שם משתמש או טלפון:',
+                recSaReminder: '💡 <strong>תזכורת מהירה:</strong> שם המשתמש <code class="bg-black/30 px-1.5 py-0.5 rounded font-mono text-amber-300" dir="ltr">superadmin</code> תמיד פעיל גם אם הגדרת שם משתמש מותאם.',
+                recSaSendNote: 'לחיצה מטה תשלח את שם המשתמש הנוכחי + קוד אימות לטלגרם הסופראדמין.',
+                recSendBtn: 'שלח קוד אימות לטלגרם',
+                recOtpLabel: 'קוד אימות (6 ספרות מטלגרם) או Recovery Key:',
+                recNewPwdLabel: 'סיסמה חדשה:',
+                recNewPwd2Label: 'אימות סיסמה חדשה:',
+                recApplyBtn: 'אפס סיסמה ועבור להתחברות',
+                termsModalTitle: 'תנאי שימוש והסכם רישיון למערכת HCL',
+                termsLegalNote: '<strong>תקציר משפטי מחייב:</strong> שליחת טופס בקשה, יצירת ליד, התחברות או שימוש במערכת מהווים הסכמה אוטומטית, מלאה ובלתי מותנית לכל התנאים המפורטים להלן.',
+                terms1Title: '1. מהות השירות ומודל המנוי (SaaS)',
+                terms1Body: 'מערכת HCL פועלת כפלטפורמת ענן בתשלום שנועדה לסייע בארגון, ייעול, ניהול ותיעוד תחזוקת מבנים, בקרת ניקיון, ניהול צוותי שטח ומשימות תפעוליות עבור בתי מלון, מוסדות ומבני ציבור.',
+                terms2Title: '2. תשתית ענן עצמאית ואוטונומיה מוחלטת (Zero Internal Access)',
+                terms2Body: 'המערכת פועלת באופן בלעדי על גבי שרתי אינטרנט וענן חיצוניים ומאובטחים ואינה מחוברת ואינה בעלת גישה כלשהי לרשתות או מאגרי המידע הפנימיים של הארגון.',
+                terms3Title: '3. מחיקה אוטומטית של תמונות ומדיה לאחר 15 ימים',
+                terms3Body: 'כל התמונות המועלות במסגרת דיווח וטיפול בתקלות נמחקות באופן אוטומטי ולצמיתות לאחר 15 ימים ממועד העלאתן, ללא אפשרות לשחזור, לטובת פרטיות וייעול אחסון.',
+                terms4Title: '4. אבטחת מידע והגנת פרטיות',
+                terms4Body: 'השירות מופעל תוך שימוש בפרוטוקולי הצפנה מאובטחים (SSL/TLS). פרטי הלקוחות והמשימות משמשים לצורך מתן השירות השוטף ואינם נמכרים לצד שלישי.',
+                termsAgreeBtn: 'קראתי ואני מסכים/ה'
+            },
+            en: {
+                navVideo: 'Tutorial Video',
+                navInfographic: 'How It Works',
+                navFeatures: 'Benefits',
+                navContact: 'Contact',
+                navTerms: 'Terms & License',
+                navLogin: 'Sign In',
+                heroBadge: 'The Leading Maintenance, Housekeeping & QA SaaS Platform',
+                heroTitle1: 'Smart Fault & Task',
+                heroTitle2: 'Control — Zero IT Setup',
+                heroSubtitle: 'HCL SaaS helps hotels, hospitals, and public facilities run maintenance and cleaning teams effortlessly — from 5-second QR reporting and Inspector PWA checks to Before/After photo verification and automatic 4-language translation.',
+                heroCtaPrimary: 'Start Free Trial',
+                heroCtaVideo: 'Watch How It Works (60s)',
+                formBadge: '⭐ Instant Cloud Workspace',
+                formTitle: 'Start Your Free TRIAL',
+                formSubtitle: 'Leave your details and we will launch your isolated organization workspace immediately',
+                labelName: 'Contact Name *',
+                labelPhone: 'Phone Number *',
+                labelCompany: 'Hotel / Organization Name *',
+                labelEmail: 'Email for Credentials *',
+                termsPrefix: 'I agree to the',
+                termsLink: 'License Agreement & Terms of Use',
+                termsSuffix: 'of HCL System.',
+                termsBullet1: '100% external autonomous cloud — zero access to internal IT networks',
+                termsBullet2: 'Photos are automatically & permanently purged after 15 days for privacy',
+                termsBullet3: 'Commercial SaaS platform for field maintenance & operations teams',
+                submitLeadBtn: 'Open Free Trial Account',
+                successTitle: 'Thank You! Request Received',
+                successBody: 'Your details have been saved. Our team will provision your TRIAL workspace and contact you shortly.',
+                successReset: 'Send Another Request',
+                kpi1: 'Fault report via Wall QR scan',
+                kpi2: 'Auto-translated languages (HE/EN/RU/AR)',
+                kpi3: 'Local IT servers or app installs needed',
+                kpi4: 'Automatic >48h SLA Telegram alerts',
+                kpi5: 'Auto photo cleanup for privacy',
+                vidSectionBadge: 'Interactive Explainer Video',
+                vidSectionTitle: 'How HCL Works in 60 Seconds',
+                vidSectionDesc: 'Press Play to watch the complete visual walkthrough — from detecting an issue on the floor to verified photo sign-off.',
+                infoBadge: 'Visual Step-by-Step Guide',
+                infoTitle: 'End-to-End Workflow Infographic',
+                infoDesc: 'Simple, visual, and intuitive so every inspector, technician, and manager can work within minutes.',
+                step1Tag: 'Field / Guest', step1Title: 'Instant Report or Inspection',
+                step1Body: 'Floor Inspectors inspect rooms in the PIN-locked Inspector PWA, or any staff/guest scans a wall QR code in 5 seconds.',
+                step2Tag: 'Smart Routing', step2Title: 'Auto Brigade & 4-Lang Translation',
+                step2Body: 'Electrical faults route automatically to Electrical, AC to HVAC — and text translates across HE, EN, RU, and AR.',
+                step3Tag: 'Manager', step3Title: 'Control & Dispatch',
+                step3Body: 'Managers monitor everything on one board (Cards/Table + Calendar dots) and dispatch to Worker App or A4 printouts.',
+                step4Tag: 'Field Worker', step4Title: 'Voice Alarm & Repair',
+                step4Body: 'Technicians receive loud Push alerts even when the screen is locked, see instructions in their native tongue, and upload an After photo.',
+                step5Tag: 'Sign-off & SLA', step5Title: 'Photo QA, 48h Alerts & Reports',
+                step5Body: 'Manager compares Before/After photos to Approve or Rework. Anything open >48h triggers an automatic Telegram alert.',
+                rolesTitle: 'How Every Role Uses HCL',
+                role1Title: '1. Staff / Guest (Wall QR)',
+                role1Desc: 'Scans the room/department QR code with zero login or app install, snaps a photo, and triggers an instant top-priority alert.',
+                role2Title: '2. Floor Inspector (PWA)',
+                role2Desc: 'Signs in via secure QR + PIN (enforced by device seat limit), logs multiple defects per room or marks "All Good" in seconds.',
+                role3Title: '3. Field Worker / Cleaner',
+                role3Desc: 'Gets persistent Web Push + loud bell notifications in Hebrew, Russian, Arabic, or English and attaches After-repair photo proof.',
+                role4Title: '4. Maintenance / Ops Manager',
+                role4Desc: 'Full command center: department & calendar filters, >48h overdue button, A4 multilingual cards, photo comparison & PDF/CSV reports.',
+                featuresTitle: 'Why Choose HCL?',
+                feat1Title: '5-Second QR Reporting',
+                feat1Body: 'Guests or staff scan a QR sticker and report any fault in 5 seconds — no downloads, no passwords, works on any smartphone.',
+                feat2Title: 'Inspector & Worker PWA Apps',
+                feat2Body: 'Field technicians receive loud push tasks translated into their native language and confirm completion with live After photos.',
+                feat3Title: 'Smart Manager Dashboard & Telegram',
+                feat3Body: 'Real-time visibility, calendar dots, automated >48h escalation alerts to Telegram, and instant management & waste reports.',
+                footerRights: 'All rights reserved.',
+                footerRecover: 'Forgot Login / Recover Access',
+                footerSuperadmin: 'System Administration (Superadmin)',
+                loginModalTitle: 'System Sign In',
+                loginModalSub: 'Enter your username / email and password',
+                loginUserLabel: 'Username or Email',
+                loginPwdLabel: 'Password',
+                forgotTenantBtn: 'Forgot Password?',
+                forgotSaBtn: 'Superadmin Recovery',
+                loginSubmitBtn: 'Sign In',
+                recTitle: 'Access & Password Recovery',
+                recSubtitle: 'Receive your login username and 6-digit verification code via Telegram',
+                recTabTenant: 'Organization Admin',
+                recTabSa: 'Superadmin',
+                recIdLabel: 'Email, Username, or Phone:',
+                recSaReminder: '💡 <strong>Quick Tip:</strong> The username <code class="bg-black/30 px-1.5 py-0.5 rounded font-mono text-amber-300" dir="ltr">superadmin</code> is always accepted alongside any custom username.',
+                recSaSendNote: 'Click below to send your current Superadmin username + 6-digit OTP to your linked Telegram.',
+                recSendBtn: 'Send Verification Code via Telegram',
+                recOtpLabel: 'Telegram Code (6 digits) or Server Recovery Key:',
+                recNewPwdLabel: 'New Password:',
+                recNewPwd2Label: 'Confirm New Password:',
+                recApplyBtn: 'Reset Password & Sign In',
+                termsModalTitle: 'HCL System Terms & License Agreement',
+                termsLegalNote: '<strong>Binding Legal Summary:</strong> Submitting a trial form, logging in, or using the service constitutes full agreement to the terms below.',
+                terms1Title: '1. Nature of the SaaS Service',
+                terms1Body: 'HCL operates as a commercial cloud platform designed to organize, streamline, and document building maintenance, cleaning QA, and field team operations.',
+                terms2Title: '2. Autonomous Cloud (Zero Internal Network Access)',
+                terms2Body: 'The service runs exclusively on isolated external cloud servers and never connects to or reads internal corporate databases or local networks.',
+                terms3Title: '3. Automatic 15-Day Media Purge',
+                terms3Body: 'All uploaded defect and completion photos are permanently deleted 15 days after upload to optimize storage and ensure data minimization.',
+                terms4Title: '4. Security & Privacy',
+                terms4Body: 'Protected by SSL/TLS encryption. Customer operational records are used solely to deliver the service and are never shared with third parties.',
+                termsAgreeBtn: 'I Have Read & Agree'
+            }
+        };
+
+        const VIDEO_SCENES = [
+            {
+                id: 1,
+                durationMs: 9000,
+                badge: '01 / 05',
+                he: {
+                    tab: '1. דיווח וביקורת',
+                    header: 'שלב 1 — שתי דרכים מהירות לאיתור תקלות',
+                    subTitle: 'סריקת QR בקיר (5 שניות) + אפליקציית מפקח עם קוד PIN',
+                    narration: 'התקלה מתגלה בשטח: מפקח קומה מדווח מחדר באפליקציית Inspector, או שאורח/עובד סורק מדבקת QR בקיר ללא התקנת אפליקציה.'
+                },
+                en: {
+                    tab: '1. Report & Inspect',
+                    header: 'Scene 1 — Two Fast Field Reporting Channels',
+                    subTitle: '5-Second Wall QR Scan + PIN-Protected Inspector App',
+                    narration: 'Issues are captured instantly: a Floor Inspector logs room defects in the Inspector PWA, or any guest/staff scans a wall QR code with zero app install.'
+                },
+                render: (lang) => lang === 'he' ? `
+                    <div class="scene-enter grid sm:grid-cols-2 gap-4 w-full max-w-3xl">
+                        <div class="bg-slate-800/90 border border-indigo-400/40 rounded-2xl p-5 shadow-xl float-slow">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-black">Inspector PWA</span>
+                                <span class="text-xs text-emerald-400 font-bold"><i class="fas fa-lock mx-1"></i>PIN: 2580</span>
+                            </div>
+                            <div class="text-white font-black text-base mb-2"><i class="fas fa-clipboard-check text-indigo-400 mx-1"></i>בדיקת חדר 304 — מחלקת אגף ב'</div>
+                            <div class="space-y-2 text-xs">
+                                <div class="bg-slate-900/90 p-2.5 rounded-xl flex justify-between border border-white/10">
+                                    <span class="text-gray-200 font-bold">💡 תאורה / שקע רופף</span>
+                                    <span class="text-rose-400 font-black">תיקון + תמונה</span>
+                                </div>
+                                <div class="bg-slate-900/90 p-2.5 rounded-xl flex justify-between border border-white/10">
+                                    <span class="text-gray-200 font-bold">❄️ מזגן מטפטף</span>
+                                    <span class="text-amber-400 font-black">דחוף</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800/90 border border-pink-400/40 rounded-2xl p-5 shadow-xl">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-2.5 py-1 rounded-full bg-pink-500/20 text-pink-300 text-xs font-black">QR דיווח מהיר (5 שניות)</span>
+                                <span class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-20 h-20 rounded-xl bg-white text-slate-900 flex flex-col items-center justify-center font-black shrink-0 shadow-lg">
+                                    <i class="fas fa-qrcode text-4xl"></i>
+                                    <span class="text-[9px] mt-0.5">SCAN ME</span>
+                                </div>
+                                <div class="space-y-1.5 text-xs text-gray-200">
+                                    <div class="font-black text-white text-sm">⚡ ללא התחברות וללא אפליקציה</div>
+                                    <div>1. סורקים במצלמה</div>
+                                    <div>2. מצלמים את התקלה</div>
+                                    <div class="text-emerald-300 font-bold">3. נשלח לראש לוח המנהל + Telegram!</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>` : `
+                    <div class="scene-enter grid sm:grid-cols-2 gap-4 w-full max-w-3xl">
+                        <div class="bg-slate-800/90 border border-indigo-400/40 rounded-2xl p-5 shadow-xl float-slow">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-black">Inspector PWA</span>
+                                <span class="text-xs text-emerald-400 font-bold"><i class="fas fa-lock mr-1"></i>PIN: 2580</span>
+                            </div>
+                            <div class="text-white font-black text-base mb-2"><i class="fas fa-clipboard-check text-indigo-400 mr-1"></i>Room 304 — West Wing</div>
+                            <div class="space-y-2 text-xs">
+                                <div class="bg-slate-900/90 p-2.5 rounded-xl flex justify-between border border-white/10">
+                                    <span class="text-gray-200 font-bold">💡 Loose wall socket</span>
+                                    <span class="text-rose-400 font-black">Repair + Photo</span>
+                                </div>
+                                <div class="bg-slate-900/90 p-2.5 rounded-xl flex justify-between border border-white/10">
+                                    <span class="text-gray-200 font-bold">❄️ AC unit leaking</span>
+                                    <span class="text-amber-400 font-black">Urgent</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-800/90 border border-pink-400/40 rounded-2xl p-5 shadow-xl">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="px-2.5 py-1 rounded-full bg-pink-500/20 text-pink-300 text-xs font-black">5-Second Wall QR</span>
+                                <span class="w-3 h-3 rounded-full bg-emerald-400 animate-ping"></span>
+                            </div>
+                            <div class="flex items-center gap-4">
+                                <div class="w-20 h-20 rounded-xl bg-white text-slate-900 flex flex-col items-center justify-center font-black shrink-0 shadow-lg">
+                                    <i class="fas fa-qrcode text-4xl"></i>
+                                    <span class="text-[9px] mt-0.5">SCAN ME</span>
+                                </div>
+                                <div class="space-y-1.5 text-xs text-gray-200">
+                                    <div class="font-black text-white text-sm">⚡ Zero login or install</div>
+                                    <div>1. Scan with phone camera</div>
+                                    <div>2. Snap a quick photo</div>
+                                    <div class="text-emerald-300 font-bold">3. Pinned top of Admin + Telegram!</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 2,
+                durationMs: 9000,
+                badge: '02 / 05',
+                he: {
+                    tab: '2. ניתוב ותרגום',
+                    header: 'שלב 2 — ניתוב אוטומטי לצוות + תרגום ל-4 שפות',
+                    subTitle: 'כל עובד מבין את המשימה מיד ללא מחסומי שפה',
+                    narration: 'המערכת מנתבת תקלות אוטומטית לצוות המתאים (חשמל, מיזוג, בינוי, ניקיון) ומתרגמת לעברית, אנגלית, רוסית וערבית.'
+                },
+                en: {
+                    tab: '2. Auto Routing',
+                    header: 'Scene 2 — Smart Brigade Routing & 4-Language AI Translation',
+                    subTitle: 'Zero Language Barriers Across Diverse Field Teams',
+                    narration: 'HCL automatically routes electrical issues to Electrical, AC to HVAC, and translates instructions into Hebrew, English, Russian, and Arabic.'
+                },
+                render: (lang) => `
+                    <div class="scene-enter w-full max-w-3xl space-y-4">
+                        <div class="grid grid-cols-3 gap-3 items-center text-center">
+                            <div class="bg-slate-800/90 border border-white/15 rounded-2xl p-4">
+                                <div class="text-2xl mb-1">⚡ ❄️ 🔧 🧹</div>
+                                <div class="text-xs font-black text-white">${lang === 'he' ? 'זיהוי סוג תקלה' : 'Fault Category'}</div>
+                            </div>
+                            <div class="flex flex-col items-center justify-center">
+                                <div class="w-12 h-12 rounded-full bg-indigo-600 pulse-ring flex items-center justify-center text-white text-xl shadow-lg">
+                                    <i class="fas fa-cogs"></i>
+                                </div>
+                                <div class="text-[11px] font-black text-indigo-300 mt-1.5">HCL Auto-Router</div>
+                            </div>
+                            <div class="bg-slate-800/90 border border-emerald-400/40 rounded-2xl p-4">
+                                <div class="text-xs font-black text-emerald-300 mb-1">${lang === 'he' ? 'הוקצה אוטומטית:' : 'Auto-Assigned:'}</div>
+                                <div class="text-sm font-black text-white">${lang === 'he' ? 'צוות חשמל • משמרת QR' : 'Electrical • On-Duty Tech'}</div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                            <div class="bg-indigo-950/90 border border-indigo-400/30 rounded-xl p-3">
+                                <div class="text-xs font-black text-indigo-300">🇮🇱 עברית</div>
+                                <div class="text-xs text-white font-bold mt-1">נורה שרופה בחדר 304</div>
+                            </div>
+                            <div class="bg-indigo-950/90 border border-purple-400/30 rounded-xl p-3">
+                                <div class="text-xs font-black text-purple-300">🇬🇧 English</div>
+                                <div class="text-xs text-white font-bold mt-1">Lightbulb out, Room 304</div>
+                            </div>
+                            <div class="bg-indigo-950/90 border border-pink-400/30 rounded-xl p-3">
+                                <div class="text-xs font-black text-pink-300">🇷🇺 Русский</div>
+                                <div class="text-xs text-white font-bold mt-1">Заменить лампу №304</div>
+                            </div>
+                            <div class="bg-indigo-950/90 border border-emerald-400/30 rounded-xl p-3">
+                                <div class="text-xs font-black text-emerald-300">🇸🇦 العربية</div>
+                                <div class="text-xs text-white font-bold mt-1">مصباح معطل غرفة 304</div>
+                            </div>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 3,
+                durationMs: 9000,
+                badge: '03 / 05',
+                he: {
+                    tab: '3. לוח מנהל',
+                    header: 'שלב 3 — לוח הבקרה של המנהל (Admin Dashboard)',
+                    subTitle: 'שליטה מלאה, נקודות ביומן, סינון מחלקות והפקה בלחיצה',
+                    narration: 'בלוח המנהל המשימות מסודרות לפי צוותים, עם סימונים ביומן, התראות 48 שעות ושליחה מיידית ל-Worker App או להדפסה ב-A4.'
+                },
+                en: {
+                    tab: '3. Manager Board',
+                    header: 'Scene 3 — Smart Manager Command Center',
+                    subTitle: 'Calendar Dots, Department Filters & 1-Click Dispatch',
+                    narration: 'Managers see tasks grouped by team with calendar activity dots, >48h alert counters, and 1-click dispatch to Worker App or A4 printed sheets.'
+                },
+                render: (lang) => `
+                    <div class="scene-enter w-full max-w-3xl bg-white text-slate-900 rounded-2xl p-4 md:p-5 shadow-2xl border-2 border-indigo-400">
+                        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-sm"><i class="fas fa-tachometer-alt"></i></span>
+                                <span class="font-black text-sm">${lang === 'he' ? 'לוח משימות מנהל' : 'Manager Control Center'}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-[11px] font-black">
+                                <span class="px-2.5 py-1 rounded-lg bg-purple-600 text-white"><i class="fas fa-mobile-alt mx-1"></i>WorkerApp</span>
+                                <span class="px-2.5 py-1 rounded-lg bg-orange-500 text-white"><i class="fas fa-print mx-1"></i>A4 Print</span>
+                            </div>
+                        </div>
+                        <div class="grid sm:grid-cols-3 gap-2.5 text-xs">
+                            <div class="bg-pink-50 border border-pink-300 rounded-xl p-3">
+                                <div class="font-black text-pink-700 mb-1">⚡ ${lang === 'he' ? 'קריאת QR #402' : 'Urgent QR #402'}</div>
+                                <div class="text-slate-600">${lang === 'he' ? 'הוקפצה לראש הרשימה' : 'Pinned at top automatically'}</div>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-300 rounded-xl p-3">
+                                <div class="font-black text-amber-800 mb-1">📅 ${lang === 'he' ? 'יומן + מחלקות' : 'Calendar + Depts'}</div>
+                                <div class="text-slate-600">${lang === 'he' ? 'סינון מיידי של כל אגף ותאריך' : 'Filter any wing or date'}</div>
+                            </div>
+                            <div class="bg-rose-50 border border-rose-300 rounded-xl p-3">
+                                <div class="font-black text-rose-700 mb-1">⏰ ${lang === 'he' ? 'בטיפול מעל 48 שעות' : 'Overdue >48h Filter'}</div>
+                                <div class="text-slate-600">${lang === 'he' ? 'איתור וסגירה בקליק אחד' : '1-click view & close'}</div>
+                            </div>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 4,
+                durationMs: 9000,
+                badge: '04 / 05',
+                he: {
+                    tab: '4. אפליקציית עובד',
+                    header: 'שלב 4 — התראה קולית קבועה לעובד + צילום "אחרי"',
+                    subTitle: 'התראות Web Push גם כשהאפליקציה סגורה — אף משימה לא מתפספסת',
+                    narration: 'העובד מקבל צלצול פעמון ברור והתראת Push לנייד בשפתו, פותח את המשימה, מבצע תיקון ומעלה תמונת "אחרי".'
+                },
+                en: {
+                    tab: '4. Worker App',
+                    header: 'Scene 4 — Persistent Push Alarm & After-Photo Proof',
+                    subTitle: 'Loud Bell + Background Push Even When Screen Is Locked',
+                    narration: 'The field worker receives a persistent push alarm, views Before photo & notes in their language, completes the job, and uploads an After photo.'
+                },
+                render: (lang) => `
+                    <div class="scene-enter flex flex-col sm:flex-row items-center justify-center gap-5 w-full max-w-3xl">
+                        <div class="w-64 bg-slate-950 border-4 border-indigo-400 rounded-3xl p-4 shadow-2xl pulse-ring">
+                            <div class="flex items-center justify-between text-[11px] text-indigo-300 font-black mb-2">
+                                <span>🔔 Worker App</span>
+                                <span class="bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">Push ON</span>
+                            </div>
+                            <div class="bg-indigo-600 text-white rounded-2xl p-3 text-xs space-y-1.5 mb-2.5">
+                                <div class="font-black">🔔 ${lang === 'he' ? 'התקבלה משימה חדשה!' : 'New Task Assigned!'}</div>
+                                <div>${lang === 'he' ? 'חדר 304 — תאורה / שקע רופף' : 'Room 304 — Loose socket'}</div>
+                            </div>
+                            <div class="bg-emerald-600 text-white text-center py-2 rounded-xl font-black text-xs">
+                                ✅ ${lang === 'he' ? 'סיימתי + צילמתי תמונת אחרי' : 'Done + After Photo Uploaded'}
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-4 max-w-xs text-xs space-y-2 border border-white/15">
+                            <div class="font-black text-white text-sm"><i class="fas fa-volume-up text-amber-400 mx-1"></i>${lang === 'he' ? 'ללא משימות שנשכחות' : 'Zero Missed Jobs'}</div>
+                            <div class="text-gray-300">${lang === 'he' ? '• תזכורת קולית חוזרת כל 18 שניות בזמן משימה פתוחה' : '• Repeating chime every 18s while open'}</div>
+                            <div class="text-gray-300">${lang === 'he' ? '• Web Push עובד גם כשהמסך כבוי' : '• Background Web Push when locked'}</div>
+                        </div>
+                    </div>`
+            },
+            {
+                id: 5,
+                durationMs: 9000,
+                badge: '05 / 05',
+                he: {
+                    tab: '5. בקרת איכות',
+                    header: 'שלב 5 — השוואת תמונות, תיקון חוזר והתראות 48h לטלגרם',
+                    subTitle: 'סגירת מעגל מלאה — ודוחות מנהל בלחיצת כפתור',
+                    narration: 'המנהל משווה תמונת "לפני" ו"אחרי": מאשר וסוגר, או מחזיר לתיקון חוזר בראש העדיפות. בנוסף, דוחות PDF/CSV והתראות 48h בטלגרם.'
+                },
+                en: {
+                    tab: '5. Photo QA & Reports',
+                    header: 'Scene 5 — Before/After QA, Rework & Telegram SLA',
+                    subTitle: 'Full Accountability & Instant PDF/CSV Management Reports',
+                    narration: 'Managers compare Before vs After photos to Approve or send back for Priority Rework, with automated >48h Telegram alerts and 1-click PDF/CSV reports.'
+                },
+                render: (lang) => `
+                    <div class="scene-enter w-full max-w-3xl grid sm:grid-cols-3 gap-3">
+                        <div class="bg-slate-800/90 border border-emerald-400/40 rounded-2xl p-4 text-center">
+                            <div class="text-2xl mb-1">📸 ⇄ ✅</div>
+                            <div class="font-black text-emerald-300 text-sm mb-1">${lang === 'he' ? 'אישור וסגירה' : 'Before / After QA'}</div>
+                            <div class="text-xs text-gray-300">${lang === 'he' ? 'המנהל רואה תוצאה לפני שסוגר משימה' : 'Visual proof before closing'}</div>
+                        </div>
+                        <div class="bg-slate-800/90 border border-rose-400/40 rounded-2xl p-4 text-center">
+                            <div class="text-2xl mb-1">🔁 🚨</div>
+                            <div class="font-black text-rose-300 text-sm mb-1">${lang === 'he' ? 'החזרה לתיקון חוזר' : 'Priority Rework'}</div>
+                            <div class="text-xs text-gray-300">${lang === 'he' ? 'מופיעה בראש אפליקציית העובד עם הערה מתורגמת' : 'Pinned top of Worker App with note'}</div>
+                        </div>
+                        <div class="bg-slate-800/90 border border-indigo-400/40 rounded-2xl p-4 text-center">
+                            <div class="text-2xl mb-1">📊 ✈️</div>
+                            <div class="font-black text-indigo-300 text-sm mb-1">${lang === 'he' ? 'דוחות + Telegram 48h' : 'Reports + 48h Alerts'}</div>
+                            <div class="text-xs text-gray-300">${lang === 'he' ? 'ייצוא PDF/CSV והתראה אוטומטית על חריגות' : 'Instant PDF/CSV + auto SLA ping'}</div>
+                        </div>
+                    </div>`
+            }
+        ];
+
+        let currentSceneIdx = 0;
+        let isPlaying = false;
+        let sceneElapsedMs = 0;
+        let lastTickTime = 0;
+        let rafId = null;
+
+        function setLang(lang) {
+            currentLang = lang === 'en' ? 'en' : 'he';
+            document.documentElement.lang = currentLang;
+            document.documentElement.dir = currentLang === 'he' ? 'rtl' : 'ltr';
+
+            const btnHe = document.getElementById('langBtnHe');
+            const btnEn = document.getElementById('langBtnEn');
+            if (btnHe && btnEn) {
+                btnHe.className = currentLang === 'he'
+                    ? 'px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white transition-all'
+                    : 'px-2.5 py-1.5 rounded-lg text-gray-300 hover:text-white transition-all';
+                btnEn.className = currentLang === 'en'
+                    ? 'px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white transition-all'
+                    : 'px-2.5 py-1.5 rounded-lg text-gray-300 hover:text-white transition-all';
+            }
+
+            const heroCol = document.getElementById('heroTextCol');
+            if (heroCol) {
+                heroCol.classList.toggle('text-right', currentLang === 'he');
+                heroCol.classList.toggle('text-left', currentLang === 'en');
+            }
+            const heroArrow = document.getElementById('heroArrowIcon');
+            if (heroArrow) {
+                heroArrow.className = currentLang === 'he' ? 'fas fa-arrow-left text-sm' : 'fas fa-arrow-right text-sm';
+            }
+
+            const dict = I18N[currentLang];
+            document.querySelectorAll('[data-i18n]').forEach((el) => {
+                const key = el.getAttribute('data-i18n');
+                if (key && dict[key] !== undefined) {
+                    if (dict[key].includes('<')) el.innerHTML = dict[key];
+                    else el.textContent = dict[key];
+                }
+            });
+
+            const vidLangInd = document.getElementById('vidLangIndicator');
+            if (vidLangInd) vidLangInd.textContent = currentLang === 'he' ? 'English Version' : 'גרסה בעברית';
+
+            renderVideoScene();
+            updatePlayButtonsUI();
+        }
+
+        function toggleLang() {
+            setLang(currentLang === 'he' ? 'en' : 'he');
+        }
+
+        function updatePlayButtonsUI() {
+            const topIcon = document.getElementById('vidTopPlayIcon');
+            const topLabel = document.getElementById('vidTopPlayLabel');
+            const mainIcon = document.getElementById('vidMainPlayIcon');
+            const mainText = document.getElementById('vidMainPlayText');
+            if (isPlaying) {
+                if (topIcon) topIcon.className = 'fas fa-pause';
+                if (topLabel) topLabel.textContent = currentLang === 'he' ? 'עצור' : 'Pause';
+                if (mainIcon) mainIcon.className = 'fas fa-pause';
+                if (mainText) mainText.textContent = currentLang === 'he' ? 'השהה וידאו' : 'Pause Video';
+            } else {
+                if (topIcon) topIcon.className = 'fas fa-play';
+                if (topLabel) topLabel.textContent = 'Play';
+                if (mainIcon) mainIcon.className = 'fas fa-play';
+                if (mainText) mainText.textContent = currentLang === 'he' ? 'הפעל וידאו' : 'Play Video';
+            }
+        }
+
+        function renderVideoScene() {
+            const scene = VIDEO_SCENES[currentSceneIdx];
+            const copy = scene[currentLang];
+            document.getElementById('vidSceneBadge').textContent = scene.badge;
+            document.getElementById('vidSceneHeader').textContent = copy.header;
+            document.getElementById('vidSubtitleTitle').textContent = copy.subTitle;
+            document.getElementById('vidSubtitleText').textContent = copy.narration;
+            document.getElementById('vidStage').innerHTML = scene.render(currentLang);
+
+            const chaptersEl = document.getElementById('vidChapterBtns');
+            if (chaptersEl) {
+                chaptersEl.innerHTML = VIDEO_SCENES.map((s, idx) => `
+                    <button type="button" onclick="goToScene(${idx})"
+                        class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all ${idx === currentSceneIdx ? 'bg-indigo-600 text-white shadow' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}">
+                        ${s[currentLang].tab}
+                    </button>
+                `).join('');
+            }
+            updateProgressBar();
+        }
+
+        function updateProgressBar() {
+            const scene = VIDEO_SCENES[currentSceneIdx];
+            const totalScenes = VIDEO_SCENES.length;
+            const sceneFraction = Math.min(1, sceneElapsedMs / scene.durationMs);
+            const pct = ((currentSceneIdx + sceneFraction) / totalScenes) * 100;
+            const bar = document.getElementById('vidProgressFill');
+            if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+        }
+
+        function tickVideo(now) {
+            if (!isPlaying) return;
+            const delta = now - lastTickTime;
+            lastTickTime = now;
+            sceneElapsedMs += delta;
+            const scene = VIDEO_SCENES[currentSceneIdx];
+            if (sceneElapsedMs >= scene.durationMs) {
+                sceneElapsedMs = 0;
+                currentSceneIdx = (currentSceneIdx + 1) % VIDEO_SCENES.length;
+                renderVideoScene();
+            } else {
+                updateProgressBar();
+            }
+            rafId = requestAnimationFrame(tickVideo);
+        }
+
+        function playVideo(restart = false) {
+            if (restart) {
+                currentSceneIdx = 0;
+                sceneElapsedMs = 0;
+                renderVideoScene();
+            }
+            isPlaying = true;
+            lastTickTime = performance.now();
+            updatePlayButtonsUI();
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(tickVideo);
+        }
+
+        function pauseVideo() {
+            isPlaying = false;
+            if (rafId) cancelAnimationFrame(rafId);
+            updatePlayButtonsUI();
+        }
+
+        function togglePlayVideo() {
+            if (isPlaying) pauseVideo();
+            else playVideo(false);
+        }
+
+        function goToScene(idx) {
+            currentSceneIdx = idx;
+            sceneElapsedMs = 0;
+            renderVideoScene();
+        }
+
+        function nextScene() {
+            currentSceneIdx = (currentSceneIdx + 1) % VIDEO_SCENES.length;
+            sceneElapsedMs = 0;
+            renderVideoScene();
+        }
+
+        function prevScene() {
+            currentSceneIdx = (currentSceneIdx - 1 + VIDEO_SCENES.length) % VIDEO_SCENES.length;
+            sceneElapsedMs = 0;
+            renderVideoScene();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setLang('he');
+        });
+
         async function submitLead(e) {
             e.preventDefault();
             const termsCheck = document.getElementById('termsAgree');
             if(termsCheck && !termsCheck.checked) {
-                alert('יש לאשר את תנאי השימוש והסכם הרישיון כדי להמשיך');
+                alert(currentLang === 'he' ? 'יש לאשר את תנאי השימוש והסכם הרישיון כדי להמשיך' : 'Please accept the license terms to continue');
                 return;
             }
 
             const btn = document.getElementById('submitBtn');
             const originalText = btn.innerHTML;
-            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> שולח...';
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> ' + (currentLang === 'he' ? 'שולח...' : 'Submitting...');
             btn.disabled = true;
 
             const payload = {
@@ -280,10 +1339,10 @@
                     document.getElementById('successMsg').classList.remove('hidden');
                     document.getElementById('successMsg').classList.add('flex');
                 } else {
-                    alert('אירעה שגיאה בשליחת הבקשה. אנא נסו שוב.');
+                    alert(currentLang === 'he' ? 'אירעה שגיאה בשליחת הבקשה. אנא נסו שוב.' : 'Error submitting request. Please try again.');
                 }
             } catch (err) {
-                alert('שגיאת תקשורת עם השרת.');
+                alert(currentLang === 'he' ? 'שגיאת תקשורת עם השרת.' : 'Server connection error.');
             } finally {
                 btn.innerHTML = originalText;
                 btn.disabled = false;
@@ -335,13 +1394,13 @@
             const errorDiv = document.getElementById('loginError');
 
             if (!email || !password) {
-                errorDiv.innerText = 'נא להזין אימייל וסיסמה';
+                errorDiv.innerText = currentLang === 'he' ? 'נא להזין שם משתמש / אימייל וסיסמה' : 'Please enter username/email and password';
                 errorDiv.classList.remove('hidden');
                 return;
             }
 
             btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin ml-2"></i>מתחבר...';
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-2"></i>' + (currentLang === 'he' ? 'מתחבר...' : 'Signing in...');
             errorDiv.classList.add('hidden');
 
             try {
@@ -353,160 +1412,148 @@
                 const data = await res.json();
 
                 if (res.ok && data.success) {
-                    if (data.token) {
-                        localStorage.setItem('hcl_token', data.token);
-                    }
-                    if (data.role) {
-                        localStorage.setItem('hcl_role', data.role);
-                    }
+                    if (data.token) localStorage.setItem('hcl_token', data.token);
+                    if (data.role) localStorage.setItem('hcl_role', data.role);
                     if (data.tenantId && data.tenantId !== 'all') {
                         localStorage.setItem('hcl_tenantId', data.tenantId);
                     }
 
-                    if (data.role === 'SUPERADMIN' || email === 'superadmin') {
+                    if (data.role === 'SUPERADMIN' || email.toLowerCase() === 'superadmin') {
                         window.location.href = '/superadmin.html';
                     } else {
                         window.location.href = '/admin-react';
                     }
                 } else {
-                    errorDiv.innerText = data.error || 'פרטי התחברות שגויים';
+                    errorDiv.innerText = data.error || (currentLang === 'he' ? 'פרטי התחברות שגויים' : 'Invalid credentials');
                     errorDiv.classList.remove('hidden');
                     btn.disabled = false;
-                    btn.innerHTML = 'התחבר';
+                    btn.innerHTML = I18N[currentLang].loginSubmitBtn;
                 }
             } catch (err) {
-                errorDiv.innerText = 'שגיאת תקשורת עם השרת';
+                errorDiv.innerText = currentLang === 'he' ? 'שגיאת תקשורת עם השרת' : 'Connection error';
                 errorDiv.classList.remove('hidden');
                 btn.disabled = false;
-                btn.innerHTML = 'התחבר';
+                btn.innerHTML = I18N[currentLang].loginSubmitBtn;
+            }
+        }
+
+        function openRecoverModal(defaultTab = 'tenant') {
+            document.getElementById('recoverModal').classList.remove('hidden');
+            document.getElementById('recStatusBox').classList.add('hidden');
+            document.getElementById('recStep2').classList.add('hidden');
+            document.getElementById('recStep1').classList.remove('hidden');
+            setRecoverTab(defaultTab);
+        }
+
+        function closeRecoverModal() {
+            document.getElementById('recoverModal').classList.add('hidden');
+        }
+
+        function setRecoverTab(tab) {
+            recoverTab = tab === 'superadmin' ? 'superadmin' : 'tenant';
+            const tBtn = document.getElementById('recTabTenant');
+            const sBtn = document.getElementById('recTabSa');
+            tBtn.className = recoverTab === 'tenant' ? 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-all' : 'py-2 rounded-lg text-xs font-bold text-gray-300 hover:text-white transition-all';
+            sBtn.className = recoverTab === 'superadmin' ? 'py-2 rounded-lg text-xs font-bold bg-indigo-600 text-white transition-all' : 'py-2 rounded-lg text-xs font-bold text-gray-300 hover:text-white transition-all';
+            document.getElementById('recTenantInputWrap').classList.toggle('hidden', recoverTab === 'superadmin');
+            document.getElementById('recSaHintWrap').classList.toggle('hidden', recoverTab !== 'superadmin');
+            document.getElementById('recStep2').classList.add('hidden');
+            document.getElementById('recStatusBox').classList.add('hidden');
+        }
+
+        async function sendRecoveryRequest() {
+            const identifier = recoverTab === 'superadmin' ? 'superadmin' : document.getElementById('recIdentifier').value.trim();
+            if (recoverTab === 'tenant' && !identifier) {
+                alert(currentLang === 'he' ? 'נא להזין אימייל, שם משתמש או טלפון' : 'Please enter email, username, or phone');
+                return;
+            }
+            const btn = document.getElementById('recRequestBtn');
+            const box = document.getElementById('recStatusBox');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mx-2"></i>...';
+            try {
+                const res = await fetch('/api/auth/recover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'REQUEST_RECOVERY',
+                        mode: recoverTab === 'superadmin' ? 'superadmin' : 'auto',
+                        identifier
+                    })
+                });
+                const data = await res.json();
+                box.classList.remove('hidden');
+                if (data.status === 'otp_sent') {
+                    if (data.tenantId) recoverTenantId = data.tenantId;
+                    box.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-200';
+                    box.innerText = currentLang === 'he'
+                        ? 'שם המשתמש + קוד אימות בן 6 ספרות נשלחו לטלגרם! הזן את הקוד למטה.'
+                        : 'Your username and 6-digit verification code were sent to Telegram! Enter the code below.';
+                    document.getElementById('recStep2').classList.remove('hidden');
+                } else if (data.status === 'no_telegram_configured') {
+                    box.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-amber-500/20 border border-amber-500/40 text-amber-200';
+                    box.innerHTML = currentLang === 'he'
+                        ? 'עדיין לא חובר טלגרם לשחזור סופראדמין. ניתן להיכנס עם <code class="font-mono" dir="ltr">superadmin</code> והסיסמה מ-Vercel (<code class="font-mono" dir="ltr">SUPERADMIN_PASSWORD</code>), או להשתמש ב-Recovery Key למטה.'
+                        : 'Recovery Telegram is not linked yet. Use <code class="font-mono" dir="ltr">superadmin</code> + your Vercel <code class="font-mono" dir="ltr">SUPERADMIN_PASSWORD</code>, or enter a server Recovery Key below.';
+                    document.getElementById('recStep2').classList.remove('hidden');
+                } else {
+                    box.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-indigo-500/25 border border-indigo-400/40 text-indigo-100';
+                    box.innerText = currentLang === 'he'
+                        ? 'פניית שחזור גישה נפתחה ונשלחה למנהל המערכת הראשי שיחזור אליך בהקדם.'
+                        : 'A recovery request ticket has been created for the Superadmin, who will contact you shortly.';
+                }
+            } catch {
+                alert(currentLang === 'he' ? 'שגיאת תקשורת' : 'Connection error');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = I18N[currentLang].recSendBtn;
+            }
+        }
+
+        async function verifyRecoveryOtp() {
+            const otpOrKey = document.getElementById('recOtpInput').value.trim();
+            const p1 = document.getElementById('recNewPwd').value.trim();
+            const p2 = document.getElementById('recNewPwd2').value.trim();
+            const box = document.getElementById('recStatusBox');
+            if (p1.length < 4) return alert(currentLang === 'he' ? 'סיסמה חדשה חייבת להכיל לפחות 4 תווים' : 'Password must be at least 4 characters');
+            if (p1 !== p2) return alert(currentLang === 'he' ? 'הסיסמאות אינן תואמות' : 'Passwords do not match');
+
+            const isSixDigits = /^\d{6}$/.test(otpOrKey);
+            try {
+                const res = await fetch('/api/auth/recover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'VERIFY_OTP_AND_RESET',
+                        targetType: recoverTab === 'superadmin' ? 'superadmin' : 'tenant',
+                        tenantId: recoverTenantId,
+                        otp: isSixDigits ? otpOrKey : '',
+                        recoveryKey: isSixDigits ? '' : otpOrKey,
+                        newPassword: p1
+                    })
+                });
+                const data = await res.json();
+                box.classList.remove('hidden');
+                if (res.ok && data.status === 'password_updated') {
+                    const user = data.username || 'superadmin';
+                    box.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-200';
+                    box.innerText = currentLang === 'he'
+                        ? `הסיסמה עודכנה בהצלחה! שם המשתמש שלך: ${user}`
+                        : `Password updated! Your username is: ${user}`;
+                    document.getElementById('loginEmail').value = user;
+                    document.getElementById('loginPwd').value = p1;
+                    setTimeout(() => {
+                        closeRecoverModal();
+                        openLoginModal();
+                    }, 900);
+                } else {
+                    box.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-red-500/20 border border-red-500/40 text-red-200';
+                    box.innerText = data.error || 'Error';
+                }
+            } catch {
+                alert(currentLang === 'he' ? 'שגיאת תקשורת' : 'Connection error');
             }
         }
     </script>
-
-    <!-- Login Modal -->
-    <div id="loginModal" class="fixed inset-0 bg-black/60 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
-        <div class="bg-[#1e1b4b] border border-indigo-500/30 rounded-3xl max-w-sm w-full p-8 shadow-2xl relative">
-            <button onclick="closeLoginModal()" class="absolute top-4 left-4 text-gray-400 hover:text-white transition"><i class="fas fa-times text-xl"></i></button>
-            <div class="text-center mb-8">
-                <div class="w-16 h-16 bg-indigo-600/20 rounded-full flex items-center justify-center mx-auto mb-4 border border-indigo-500/50">
-                    <i class="fas fa-user-lock text-2xl text-indigo-400"></i>
-                </div>
-                <h3 class="text-2xl font-bold text-white">התחברות למערכת</h3>
-                <p class="text-indigo-200 text-sm mt-1">הזן את פרטי הגישה שלך</p>
-            </div>
-            
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-bold text-indigo-200 mb-1">אימייל</label>
-                    <input type="email" id="loginEmail" class="w-full p-3 input-glass rounded-xl font-bold dir-ltr" dir="ltr" placeholder="email@example.com">
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-indigo-200 mb-1">סיסמה</label>
-                    <div class="relative">
-                        <input type="password" id="loginPwd" class="w-full p-3 input-glass rounded-xl font-bold dir-ltr pr-10" dir="ltr" placeholder="••••••••">
-                        <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3 flex items-center text-indigo-300 hover:text-white transition-colors">
-                            <i id="eyeIcon" class="fas fa-eye"></i>
-                        </button>
-                    </div>
-                </div>
-                
-                <div id="loginError" class="hidden bg-red-500/20 border border-red-500/50 text-red-200 text-sm p-3 rounded-lg text-center font-bold">
-                    פרטי התחברות שגויים
-                </div>
-                
-                <div class="text-right mt-2">
-                    <a href="#" onclick="alert('לשחזור סיסמה אנא פנו למנהל המערכת (Superadmin).'); return false;" class="text-indigo-300 hover:text-white text-sm transition-colors">שכחת סיסמה?</a>
-                </div>
-            </div>
-
-            <div class="mt-8">
-                <button id="loginBtn" onclick="submitLogin()" class="w-full btn-gradient text-white py-3 rounded-xl font-bold text-lg shadow-lg">
-                    התחבר
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Terms & Licensing Agreement Modal -->
-    <div id="termsModal" class="fixed inset-0 bg-black/80 hidden z-50 flex items-center justify-center p-4 backdrop-blur-md">
-        <div class="bg-[#1e1b4b] border border-indigo-500/40 rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl flex flex-col max-h-[90vh]">
-            <div class="flex justify-between items-center border-b border-indigo-500/30 pb-4 mb-4">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-indigo-600/30 flex items-center justify-center text-indigo-400 text-xl border border-indigo-500/30">
-                        <i class="fas fa-file-contract"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-xl font-bold text-white">תנאי שימוש והסכם רישיון למערכת HCL</h3>
-                        <p class="text-xs text-indigo-300">Software as a Service (SaaS) Licensing Agreement</p>
-                    </div>
-                </div>
-                <button onclick="closeTermsModal()" class="text-gray-400 hover:text-white text-2xl transition"><i class="fas fa-times"></i></button>
-            </div>
-
-            <div class="flex-grow overflow-y-auto space-y-4 text-right text-gray-200 text-sm leading-relaxed pr-2" dir="rtl">
-                <div class="bg-indigo-950/80 p-4 rounded-2xl border border-indigo-500/30 text-xs text-indigo-200">
-                    <i class="fas fa-info-circle ml-1 text-indigo-400"></i>
-                    <strong>תקציר משפטי מחייב:</strong> שליחת טופס בקשה, יצירת ליד, התחברות או שימוש במערכת מהווים הסכמה אוטומטית, מלאה ובלתי מותנית לכל התנאים המפורטים להלן.
-                </div>
-
-                <div class="space-y-1.5">
-                    <h4 class="font-bold text-indigo-300 text-sm flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-indigo-600/40 flex items-center justify-center text-xs text-white">1</span>
-                        מהות השירות ומודל המנוי (SaaS Service)
-                    </h4>
-                    <p class="text-gray-300 text-xs leading-normal">
-                        מערכת HCL פועלת כפלטפורמת ענן בתשלום (Software as a Service) שנועדה לסייע בארגון, ייעול, ניהול ותיעוד תחזוקת מבנים, בקרת ניקיון, ניהול צוותי שטח ומשימות תפעוליות עבור בתי מלון, מוסדות ומבני ציבור.
-                    </p>
-                </div>
-
-                <div class="space-y-1.5">
-                    <h4 class="font-bold text-indigo-300 text-sm flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-indigo-600/40 flex items-center justify-center text-xs text-white">2</span>
-                        תשתית ענן עצמאית ואוטונומיה מוחלטת (Zero Internal Access)
-                    </h4>
-                    <p class="text-gray-300 text-xs leading-normal">
-                        המערכת פועלת באופן בלעדי על גבי שרתי אינטרנט וענן חיצוניים ומאובטחים. <strong>המערכת הינה עצמאית ואוטונומית לחלוטין, ואינה מקושרת, אינה מחוברת ואינה בעלת גישה כלשהי למערכות המחשוב, הרשתות או מאגרי המידע הפנימיים של הארגון או המוסד שבו נעשה שימוש.</strong> המערכת אינה שואבת ואינה עושה שימוש באף נתון פנימי של הלקוח.
-                    </p>
-                </div>
-
-                <div class="space-y-1.5">
-                    <h4 class="font-bold text-indigo-300 text-sm flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-indigo-600/40 flex items-center justify-center text-xs text-white">3</span>
-                        מדיניות מחיקה אוטומטית של תמונות ומדיה לאחר 15 ימים
-                    </h4>
-                    <p class="text-gray-300 text-xs leading-normal">
-                        כל התמונות והמדיה המועלים במסגרת דיווח וטיפול בתקלות מאוחסנים בשרת מדיה חיצוני מאובטח. 
-                        <strong>כל התמונות נמחקות באופן אוטומטי ולצמיתות לאחר 15 ימים ממועד העלאתן, ללא אפשרות לשחזור</strong>, וזאת במטרה לייעל משאבים ולחסוך מקום אחסון בשרתים. הלקוח אחראי לייצא דוחות מרוכזים (CSV / PDF) ככל הנדרש לפני חלוף מועד זה.
-                    </p>
-                </div>
-
-                <div class="space-y-1.5">
-                    <h4 class="font-bold text-indigo-300 text-sm flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-indigo-600/40 flex items-center justify-center text-xs text-white">4</span>
-                        אבטחת מידע והגנת פרטיות
-                    </h4>
-                    <p class="text-gray-300 text-xs leading-normal">
-                        השירות מופעל תוך שימוש בפרוטוקולי הצפנה מאובטחים (SSL/TLS). פרטי הלקוחות והמשימות משמשים אך ורק לצורך מתן השירות השוטף ואינם מועברים או נמכרים לצד שלישי כלשהו.
-                    </p>
-                </div>
-
-                <div class="space-y-1.5">
-                    <h4 class="font-bold text-indigo-300 text-sm flex items-center gap-2">
-                        <span class="w-5 h-5 rounded-full bg-indigo-600/40 flex items-center justify-center text-xs text-white">5</span>
-                        הסכמה אוטומטית ומחייבת
-                    </h4>
-                    <p class="text-gray-300 text-xs leading-normal">
-                        שליחת טופס ליד, בקשת הצטרפות לניסיון (TRIAL), חידוש מנוי או ביצוע תשלום מהווים הצהרה מפורשת כי קראת, הבנת והסכמת לתנאי רישיון אלו.
-                    </p>
-                </div>
-            </div>
-
-            <div class="border-t border-indigo-500/30 pt-4 mt-4 flex justify-end">
-                <button onclick="closeTermsModal()" class="btn-gradient text-white px-6 py-2.5 rounded-xl font-bold text-sm shadow-md">
-                    קראתי ואני מסכים/ה
-                </button>
-            </div>
-        </div>
-    </div>
 </body>
 </html>

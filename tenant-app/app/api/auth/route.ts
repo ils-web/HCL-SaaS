@@ -1,15 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { SignJWT } from 'jose';
-
-// Using shared prisma singleton
-const SUPERADMIN_PASSWORD = process.env.SUPERADMIN_PASSWORD || "super123";
-const SUPERADMIN_USERNAME = process.env.SUPERADMIN_USERNAME || process.env.SUPERADMIN_EMAIL || "superadmin";
-
-const getJwtSecret = () => {
-  const secret = process.env.JWT_SECRET || 'fallback-secret-key-for-development-only-change-me-in-production';
-  return new TextEncoder().encode(secret);
-};
+import { getJwtSecret, verifySuperadminCredentials } from '@/lib/superadminAuth';
 
 export async function POST(req: Request) {
   try {
@@ -23,10 +15,7 @@ export async function POST(req: Request) {
     let userTenantId = '';
     let userId = '';
 
-    const normalizedInput = String(email).trim().toLowerCase();
-    const isSuperadminUser = 
-      (normalizedInput === SUPERADMIN_USERNAME.trim().toLowerCase() || normalizedInput === 'superadmin') && 
-      password === SUPERADMIN_PASSWORD;
+    const isSuperadminUser = await verifySuperadminCredentials(String(email), String(password));
 
     if (isSuperadminUser) {
       userRole = 'SUPERADMIN';

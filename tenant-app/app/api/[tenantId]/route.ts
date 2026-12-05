@@ -750,51 +750,71 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       }
 
       if (deviceId) {
-        const maxAllowed = tenant.status === 'FREE' ? 999 : (tenant.maxInspectors || 1);
-        const devices: any[] = Array.isArray(normalizedQr.inspectorDevices) ? [...normalizedQr.inspectorDevices] : [];
-        const existingIdx = devices.findIndex((d: any) => d.deviceId === deviceId);
-        let shouldPersistDeviceUpdate = false;
-
-        if (existingIdx >= 0) {
-          const prevLastSeen = devices[existingIdx].lastSeen ? new Date(devices[existingIdx].lastSeen).getTime() : 0;
-          const prevName = devices[existingIdx].inspectorName || '';
-          const newName = inspectorName || prevName || 'מפקח';
-          // Throttle DB updates on Tenant row to once every 10 minutes per device (or if inspector name changed)
-          if (Date.now() - prevLastSeen > 10 * 60 * 1000 || newName !== prevName) {
-            devices[existingIdx] = {
-              ...devices[existingIdx],
-              inspectorName: newName,
-              lastSeen: new Date().toISOString()
-            };
-            shouldPersistDeviceUpdate = true;
+        // Fast warm-path: if device is already registered with fresh lastSeen and unchanged name, skip DB write completely
+        const cachedDevices: any[] = Array.isArray(normalizedQr.inspectorDevices) ? normalizedQr.inspectorDevices : [];
+        const cachedDevice = cachedDevices.find((d: any) => d.deviceId === deviceId);
+        if (cachedDevice) {
+          const prevLastSeen = cachedDevice.lastSeen ? new Date(cachedDevice.lastSeen).getTime() : 0;
+          const prevName = cachedDevice.inspectorName || '';
+          const nextName = inspectorName || prevName || 'מפקח';
+          if (Date.now() - prevLastSeen <= 10 * 60 * 1000 && nextName === prevName) {
+            return { ok: true };
           }
-        } else {
-          if (devices.length >= maxAllowed) {
-            return {
-              ok: false,
-              code: 'MAX_INSPECTORS_LIMIT',
-              message: `הגעת למגבלת המפקחים בחבילה שלך (${maxAllowed}). מנהל המערכת יכול לאפס מכשירים בחלון "Inspektor QR".`
-            };
-          }
-          devices.push({
-            deviceId,
-            inspectorName: inspectorName || 'מפקח',
-            addedAt: new Date().toISOString(),
-            lastSeen: new Date().toISOString()
-          });
-          shouldPersistDeviceUpdate = true;
         }
 
-        if (shouldPersistDeviceUpdate) {
-          await prisma.tenant.update({
+        // Row-locked atomic transaction prevents concurrent device registration race conditions
+        const txResult = await prisma.$transaction(async (tx) => {
+          const rows = await tx.$queryRaw<Array<{ id: string; status: string; maxInspectors: number; qrSettings: any }>>`
+            SELECT "id", "status", "maxInspectors", "qrSettings"
+            FROM "Tenant"
+            WHERE "id" = ${tenantId}
+            FOR UPDATE
+          `;
+          const freshTenant = rows[0];
+          if (!freshTenant) {
+            return { ok: false, code: 'TENANT_NOT_FOUND', message: 'Tenant not found' };
+          }
+          const freshQr = getNormalizedQrSettings(freshTenant);
+          const maxAllowed = freshTenant.status === 'FREE' ? 999 : (freshTenant.maxInspectors || 1);
+          const devices: any[] = Array.isArray(freshQr.inspectorDevices) ? [...freshQr.inspectorDevices] : [];
+          const idx = devices.findIndex((d: any) => d.deviceId === deviceId);
+
+          if (idx >= 0) {
+            devices[idx] = {
+              ...devices[idx],
+              inspectorName: inspectorName || devices[idx].inspectorName || 'מפקח',
+              lastSeen: new Date().toISOString()
+            };
+          } else {
+            if (devices.length >= maxAllowed) {
+              return {
+                ok: false,
+                code: 'MAX_INSPECTORS_LIMIT',
+                message: `הגעת למגבלת המפקחים בחבילה שלך (${maxAllowed}). מנהל המערכת יכול לאפס מכשירים בחלון "Inspektor QR".`
+              };
+            }
+            devices.push({
+              deviceId,
+              inspectorName: inspectorName || 'מפקח',
+              addedAt: new Date().toISOString(),
+              lastSeen: new Date().toISOString()
+            });
+          }
+
+          await tx.tenant.update({
             where: { id: tenantId },
             data: {
               qrSettings: {
-                ...normalizedQr,
+                ...freshQr,
                 inspectorDevices: devices
               } as any
             }
           });
+          return { ok: true };
+        });
+
+        if (!txResult.ok) {
+          return txResult;
         }
       }
 
@@ -863,46 +883,42 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         }
       });
     } else {
-      // Pre-fetch tenant systems and default 'כללי' team once to eliminate N+1 DB queries
-      const [tenantSystems, existingDefaultTeam] = await Promise.all([
+      // Pre-fetch tenant systems and atomically ensure default 'כללי' team exists
+      const [tenantSystems, defTeam] = await Promise.all([
         prisma.system.findMany({ where: { tenantId } }),
-        prisma.team.findFirst({ where: { tenantId, name: 'כללי' } })
+        prisma.team.upsert({
+          where: { tenantId_name: { tenantId, name: 'כללי' } },
+          update: {},
+          create: { tenantId, name: 'כללי' }
+        })
       ]);
       const sysByName = new Map(tenantSystems.map(s => [s.name, s]));
-      let defTeam = existingDefaultTeam;
-      if (!defTeam) {
-        try {
-          defTeam = await prisma.team.create({ data: { tenantId, name: 'כללי' } });
-        } catch (_) {
-          defTeam = await prisma.team.findFirst({ where: { tenantId, name: 'כללי' } });
-        }
-      }
 
-      // Upload all photos in parallel and create tasks concurrently to prevent serverless timeouts
-      await Promise.all(
-        items.map(async (item: any) => {
-          const { name, score, comment, photoBase64 } = item;
+      // Upload all photos in parallel first, then insert all room defects in one batched createMany
+      const uploadedPhotos = await Promise.all(
+        items.map((item: any) => item.photoBase64 ? uploadToImgBB(item.photoBase64) : Promise.resolve(null))
+      );
+
+      await prisma.task.createMany({
+        data: items.map((item: any, idx: number) => {
+          const { name, score, comment } = item;
           const sys = sysByName.get(name) || null;
           const teamId = sys?.autoAssignTeamId || defTeam?.id || null;
-          const finalPhotoUrl = photoBase64 ? await uploadToImgBB(photoBase64) : null;
-
-          return prisma.task.create({
-            data: {
-              tenantId,
-              departmentId: dept.id,
-              systemId: sys ? sys.id : null,
-              customDefectName: sys ? null : name,
-              room: String(room),
-              actionType: score == 1 ? 'REPLACE' : 'REPAIR',
-              status: 'NEW',
-              notes: comment || '',
-              photoUrl: finalPhotoUrl,
-              inspectorName: inspector,
-              teamId: teamId
-            }
-          });
+          return {
+            tenantId,
+            departmentId: dept.id,
+            systemId: sys ? sys.id : null,
+            customDefectName: sys ? null : name,
+            room: String(room),
+            actionType: score == 1 ? 'REPLACE' : 'REPAIR',
+            status: 'NEW',
+            notes: comment || '',
+            photoUrl: uploadedPhotos[idx] || null,
+            inspectorName: inspector,
+            teamId: teamId
+          };
         })
-      );
+      });
     }
 
     return NextResponse.json({ status: 'success' });
@@ -935,7 +951,11 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     let teamsDb = existingTeamsDb;
     let qrTeam = teamsDb.find(t => t.name === 'QR') || null;
     if (!qrTeam) {
-      qrTeam = await prisma.team.create({ data: { tenantId, name: 'QR' } });
+      qrTeam = await prisma.team.upsert({
+        where: { tenantId_name: { tenantId, name: 'QR' } },
+        update: {},
+        create: { tenantId, name: 'QR' }
+      });
       teamsDb = [...teamsDb, qrTeam];
     }
 
@@ -1363,8 +1383,11 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     const { taskId, teamName } = body;
     const dbTask = await prisma.task.findFirst({ where: { tenantId, id: taskId } });
     if (dbTask && teamName) {
-      let team = await prisma.team.findFirst({ where: { tenantId, name: teamName } });
-      if (!team) team = await prisma.team.create({ data: { tenantId, name: teamName } });
+      const team = await prisma.team.upsert({
+        where: { tenantId_name: { tenantId, name: teamName } },
+        update: {},
+        create: { tenantId, name: teamName }
+      });
       await prisma.task.update({
         where: { id: taskId },
         data: { teamId: team.id }
@@ -1733,10 +1756,12 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
 
     let teamRecord = null;
     if (teamName && teamName.trim()) {
-      teamRecord = await prisma.team.findFirst({ where: { tenantId, name: teamName.trim() } });
-      if (!teamRecord) {
-        teamRecord = await prisma.team.create({ data: { tenantId, name: teamName.trim() } });
-      }
+      const cleanTeamName = teamName.trim();
+      teamRecord = await prisma.team.upsert({
+        where: { tenantId_name: { tenantId, name: cleanTeamName } },
+        update: {},
+        create: { tenantId, name: cleanTeamName }
+      });
     } else if (workerRecord?.teamId) {
       teamRecord = await prisma.team.findUnique({ where: { id: workerRecord.teamId } });
     }

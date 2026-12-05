@@ -50,10 +50,59 @@
                     התחבר למערכת
                 </button>
 
-                <div class="text-center pt-2">
-                    <a href="/index.html" class="text-xs text-slate-400 hover:text-indigo-300 transition-colors">חזרה לדף הבית</a>
+                <div class="flex items-center justify-between pt-2 text-xs">
+                    <button type="button" onclick="openSaRecoverModal()" class="text-indigo-300 hover:text-white underline font-bold transition-colors">
+                        שכחת שם משתמש או סיסמה?
+                    </button>
+                    <a href="/index.html" class="text-slate-400 hover:text-indigo-300 transition-colors">חזרה לדף הבית</a>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Superadmin Forgot Password / Login Recovery Modal -->
+    <div id="saRecoverModal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="max-w-md w-full bg-slate-800 border border-slate-700 rounded-3xl p-6 shadow-2xl text-white text-right relative">
+            <button type="button" onclick="closeSaRecoverModal()" class="absolute top-4 left-4 text-slate-400 hover:text-white text-xl"><i class="fas fa-times"></i></button>
+            <div class="flex items-center gap-3 mb-4">
+                <div class="w-11 h-11 rounded-2xl bg-indigo-600/25 text-indigo-300 border border-indigo-500/40 flex items-center justify-center text-xl">
+                    <i class="fas fa-key"></i>
+                </div>
+                <div>
+                    <h3 class="text-xl font-black">שחזור גישת סופראדמין</h3>
+                    <p class="text-xs text-slate-400">קבלת שם המשתמש וקוד אימות לטלגרם</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/80 border border-slate-700 rounded-xl p-3 text-xs text-slate-300 mb-4 space-y-1">
+                <div>💡 <strong>תזכורת:</strong> שם המשתמש <code class="bg-slate-800 px-1.5 py-0.5 rounded text-indigo-300 font-mono" dir="ltr">superadmin</code> תמיד פעיל ככינוי כניסה גם אם הוגדר שם משתמש אחר.</div>
+            </div>
+
+            <div id="saRecoverStatus" class="hidden mb-3 p-3 rounded-xl text-xs font-bold"></div>
+
+            <div id="saRecoverStep1" class="space-y-3">
+                <button type="button" id="saSendOtpBtn" onclick="requestSaRecoveryOtp()" class="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl font-bold text-sm shadow-lg transition-all">
+                    <i class="fab fa-telegram-plane ml-2"></i>שלח שם משתמש + קוד אימות לטלגרם
+                </button>
+            </div>
+
+            <div id="saRecoverStep2" class="hidden space-y-3 mt-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">קוד אימות (6 ספרות מטלגרם) או Recovery Key:</label>
+                    <input type="text" id="saRecOtp" placeholder="123456" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl font-mono text-center text-base tracking-widest text-white" dir="ltr">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">סיסמה חדשה:</label>
+                    <input type="password" id="saRecNewPwd" placeholder="לפחות 4 תווים" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white text-left" dir="ltr">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-300 mb-1">אימות סיסמה חדשה:</label>
+                    <input type="password" id="saRecNewPwd2" placeholder="הזן שוב" class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white text-left" dir="ltr">
+                </div>
+                <button type="button" id="saApplyResetBtn" onclick="applySaRecoveryReset()" class="w-full bg-emerald-600 hover:bg-emerald-500 py-3 rounded-xl font-bold text-sm">
+                    עדכן סיסמה והתחבר
+                </button>
+            </div>
         </div>
     </div>
 
@@ -76,6 +125,9 @@
                 <button onclick="switchTab('leads')" id="tab-leads" class="tab-btn pb-2 px-2 text-gray-500 hover:text-indigo-600 flex items-center gap-2 font-bold whitespace-nowrap">
                     <i class="fas fa-envelope-open-text ml-1"></i>לידים 
                     <span id="newLeadsBadge" class="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full hidden">0</span>
+                </button>
+                <button onclick="switchTab('security')" id="tab-security" class="tab-btn pb-2 px-2 text-gray-500 hover:text-indigo-600 font-bold whitespace-nowrap">
+                    <i class="fas fa-shield-alt ml-1"></i>אבטחה ובדיקת עומס
                 </button>
             </div>
         </header>
@@ -231,6 +283,85 @@
                 </div>
                 <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6" id="leadsGrid">
                     <!-- Leads injected here -->
+                </div>
+            </div>
+
+            <!-- Security & Load Test View -->
+            <div id="view-security" class="hidden">
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <!-- Superadmin Security & Recovery Setup -->
+                    <div class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-gray-200 space-y-5">
+                        <div class="flex items-center gap-3 border-b pb-4">
+                            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+                                <i class="fas fa-user-shield"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-black text-gray-800">פרטי כניסה ושחזור סופראדמין</h2>
+                                <p class="text-xs text-gray-500">שינוי שם משתמש וסיסמה + חיבור טלגרם לשחזור עצמי ב-1 קליק</p>
+                            </div>
+                        </div>
+
+                        <div class="grid sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">שם משתמש (Login):</label>
+                                <input type="text" id="secUsername" placeholder="superadmin" class="w-full p-3 bg-gray-50 border rounded-xl font-bold font-mono text-left outline-none focus:ring-2 focus:ring-indigo-500" dir="ltr">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">סיסמה חדשה (השאר ריק ללא שינוי):</label>
+                                <input type="password" id="secNewPassword" placeholder="••••••••" class="w-full p-3 bg-gray-50 border rounded-xl font-mono text-left outline-none focus:ring-2 focus:ring-indigo-500" dir="ltr">
+                            </div>
+                        </div>
+
+                        <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-sm font-black text-indigo-950"><i class="fab fa-telegram text-indigo-600 ml-1"></i>טלגרם לשחזור סופראדמין</span>
+                                <select id="secImportTenantSelect" onchange="importTelegramFromTenant(this.value)" class="text-xs font-bold bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-indigo-700 outline-none">
+                                    <option value="">ייבא מלקוח קיים...</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Telegram Bot Token:</label>
+                                <input type="text" id="secBotToken" placeholder="123456:ABC-DEF..." class="w-full p-2.5 bg-white border rounded-xl font-mono text-xs text-left outline-none focus:ring-2 focus:ring-indigo-500" dir="ltr">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-gray-700 mb-1">Telegram Chat ID:</label>
+                                <input type="text" id="secChatId" placeholder="-100... / 123456789" class="w-full p-2.5 bg-white border rounded-xl font-mono text-xs text-left outline-none focus:ring-2 focus:ring-indigo-500" dir="ltr">
+                            </div>
+                            <div class="flex gap-2">
+                                <button type="button" onclick="testSuperadminTelegram()" class="flex-1 bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 py-2.5 rounded-xl font-bold text-xs transition-all">
+                                    <i class="fab fa-telegram-plane ml-1"></i>שלח הודעת בדיקה
+                                </button>
+                                <button type="button" onclick="saveSuperadminSecurity()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold text-xs shadow-sm transition-all">
+                                    <i class="fas fa-save ml-1"></i>שמור הגדרות אבטחה
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Live Stress Test Runner (3 Companies x 5 Inspectors) -->
+                    <div class="bg-white p-6 md:p-8 rounded-3xl shadow-sm border border-gray-200 space-y-5">
+                        <div class="flex items-center gap-3 border-b pb-4">
+                            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+                                <i class="fas fa-tachometer-alt"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-black text-gray-800">בדיקת עומס חיה (3 חברות × 5 מפקחים)</h2>
+                                <p class="text-xs text-gray-500">מדמה עבודה בו-זמנית של 3 חברות ו-15 מפקחים על מסד הנתונים ומנקה אוטומטית בסיום</p>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs text-slate-700 space-y-1.5">
+                            <div>• <strong>שלב 1:</strong> רישום מקבילי תחת נעילת שורה (Row Lock) עבור 15 מפקחים + בדיקת חסימת מפקח 6.</div>
+                            <div>• <strong>שלב 2:</strong> פתיחה בו-זמנית של בדיקות חדרים + קריאות QR ב-3 ארגונים במקביל.</div>
+                            <div>• <strong>שלב 3:</strong> בידוד נתונים וניקוי מלא אוטומטי של ארגוני הבדיקה הזמניים.</div>
+                        </div>
+
+                        <button type="button" id="runLoadTestBtn" onclick="runLiveLoadTest()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-2xl font-black text-base shadow-md transition-all">
+                            <i class="fas fa-bolt ml-2"></i>הפעל בדיקת עומס (3 × 5) עכשיו
+                        </button>
+
+                        <div id="loadTestResultBox" class="hidden bg-slate-900 text-emerald-300 font-mono text-xs p-4 rounded-2xl overflow-x-auto leading-relaxed" dir="ltr"></div>
+                    </div>
                 </div>
             </div>
 
@@ -551,11 +682,16 @@
                 const lRes = await apiCall('GET_LEADS');
                 if (lRes && lRes.success) { leads = lRes.leads; renderLeads(); }
 
+                const secRes = await apiCall('GET_SUPERADMIN_SECURITY');
+                if (secRes && secRes.success) {
+                    renderSuperadminSecurity(secRes.security, secRes.tenantTelegramSources || []);
+                }
+
             } catch(e) { console.error('Dashboard load error:', e); }
         }
 
         function switchTab(tab) {
-            ['tenants', 'plans', 'payments', 'leads'].forEach(t => {
+            ['tenants', 'plans', 'payments', 'leads', 'security'].forEach(t => {
                 const el = document.getElementById(`view-${t}`);
                 const btn = document.getElementById(`tab-${t}`);
                 if(el) el.classList.add('hidden');
@@ -1141,6 +1277,159 @@
                 </div>
             `;
             document.getElementById('invoicePreview').innerHTML = html;
+        }
+
+        function openSaRecoverModal() {
+            document.getElementById('saRecoverModal').classList.remove('hidden');
+            document.getElementById('saRecoverStatus').classList.add('hidden');
+            document.getElementById('saRecoverStep2').classList.add('hidden');
+        }
+        function closeSaRecoverModal() {
+            document.getElementById('saRecoverModal').classList.add('hidden');
+        }
+        async function requestSaRecoveryOtp() {
+            const btn = document.getElementById('saSendOtpBtn');
+            const statusEl = document.getElementById('saRecoverStatus');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin ml-2"></i>שולח...';
+            try {
+                const res = await fetch('/api/auth/recover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'REQUEST_RECOVERY', mode: 'superadmin', identifier: 'superadmin' })
+                });
+                const data = await res.json();
+                statusEl.classList.remove('hidden');
+                if (data.status === 'otp_sent') {
+                    statusEl.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300';
+                    statusEl.innerText = 'שם המשתמש הנוכחי + קוד אימות נשלחו אליך לטלגרם! הזן את הקוד למטה.';
+                    document.getElementById('saRecoverStep2').classList.remove('hidden');
+                } else {
+                    statusEl.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-amber-500/20 border border-amber-500/40 text-amber-200';
+                    statusEl.innerHTML = 'טלגרם לשחזור עדיין לא הוגדר. ניתן להתחבר עם <code class="font-mono" dir="ltr">superadmin</code> והסיסמה מ-Vercel (<code class="font-mono" dir="ltr">SUPERADMIN_PASSWORD</code>), או להזין Recovery Key אם הוגדר בשרת.';
+                    document.getElementById('saRecoverStep2').classList.remove('hidden');
+                }
+            } catch {
+                statusEl.classList.remove('hidden');
+                statusEl.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-red-500/20 border border-red-500/40 text-red-300';
+                statusEl.innerText = 'שגיאת תקשורת';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fab fa-telegram-plane ml-2"></i>שלח שם משתמש + קוד אימות לטלגרם';
+            }
+        }
+        async function applySaRecoveryReset() {
+            const otpOrKey = document.getElementById('saRecOtp').value.trim();
+            const p1 = document.getElementById('saRecNewPwd').value.trim();
+            const p2 = document.getElementById('saRecNewPwd2').value.trim();
+            const statusEl = document.getElementById('saRecoverStatus');
+            if (p1.length < 4) return alert('סיסמה חייבת להכיל לפחות 4 תווים');
+            if (p1 !== p2) return alert('הסיסמאות אינן תואמות');
+            try {
+                const isSixDigits = /^\d{6}$/.test(otpOrKey);
+                const res = await fetch('/api/auth/recover', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'VERIFY_OTP_AND_RESET',
+                        targetType: 'superadmin',
+                        otp: isSixDigits ? otpOrKey : '',
+                        recoveryKey: isSixDigits ? '' : otpOrKey,
+                        newPassword: p1
+                    })
+                });
+                const data = await res.json();
+                statusEl.classList.remove('hidden');
+                if (res.ok && data.status === 'password_updated') {
+                    statusEl.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-emerald-500/20 border border-emerald-500/40 text-emerald-300';
+                    statusEl.innerText = `הסיסמה עודכנה! שם המשתמש: ${data.username || 'superadmin'}`;
+                    document.getElementById('saEmail').value = data.username || 'superadmin';
+                    document.getElementById('saPassword').value = p1;
+                    setTimeout(() => closeSaRecoverModal(), 900);
+                } else {
+                    statusEl.className = 'mb-3 p-3 rounded-xl text-xs font-bold bg-red-500/20 border border-red-500/40 text-red-300';
+                    statusEl.innerText = data.error || 'קוד שגוי';
+                }
+            } catch {
+                alert('שגיאת תקשורת');
+            }
+        }
+
+        let tenantTgSourcesCache = [];
+        function renderSuperadminSecurity(sec, sources) {
+            tenantTgSourcesCache = sources || [];
+            if (document.getElementById('secUsername')) document.getElementById('secUsername').value = sec?.username || 'superadmin';
+            if (document.getElementById('secBotToken')) document.getElementById('secBotToken').value = sec?.recoveryTelegramBotToken || '';
+            if (document.getElementById('secChatId')) document.getElementById('secChatId').value = sec?.recoveryTelegramChatId || '';
+            const sel = document.getElementById('secImportTenantSelect');
+            if (sel) {
+                sel.innerHTML = '<option value="">ייבא טלגרם מלקוח קיים...</option>' +
+                    tenantTgSourcesCache.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+            }
+        }
+        function importTelegramFromTenant(tenantId) {
+            const src = tenantTgSourcesCache.find(s => s.id === tenantId);
+            if (!src) return;
+            document.getElementById('secBotToken').value = src.telegramBotToken || '';
+            document.getElementById('secChatId').value = src.telegramChatId || '';
+            showSaToast(`יובאו פרטי טלגרם מתוך ${src.name} — לחץ "שמור הגדרות אבטחה"`, 'success');
+        }
+        async function testSuperadminTelegram() {
+            const recoveryTelegramBotToken = document.getElementById('secBotToken').value.trim();
+            const recoveryTelegramChatId = document.getElementById('secChatId').value.trim();
+            try {
+                const res = await apiCall('TEST_SUPERADMIN_TELEGRAM', 'POST', { recoveryTelegramBotToken, recoveryTelegramChatId });
+                if (res.success) showSaToast('הודעת בדיקה נשלחה לטלגרם בהצלחה!', 'success');
+                else showSaToast(res.error || 'שליחת הודעת הבדיקה נכשלה', 'error');
+            } catch { showSaToast('שגיאת תקשורת', 'error'); }
+        }
+        async function saveSuperadminSecurity() {
+            const username = document.getElementById('secUsername').value.trim();
+            const newPassword = document.getElementById('secNewPassword').value.trim();
+            const recoveryTelegramBotToken = document.getElementById('secBotToken').value.trim();
+            const recoveryTelegramChatId = document.getElementById('secChatId').value.trim();
+            try {
+                const res = await apiCall('SAVE_SUPERADMIN_SECURITY', 'POST', {
+                    username,
+                    newPassword,
+                    recoveryTelegramBotToken,
+                    recoveryTelegramChatId
+                });
+                if (res.success) {
+                    if (newPassword) {
+                        token = newPassword;
+                        localStorage.setItem('sa_last_username', username || 'superadmin');
+                        document.getElementById('secNewPassword').value = '';
+                    }
+                    showSaToast('הגדרות האבטחה והשחזור נשמרו בהצלחה!', 'success');
+                } else {
+                    showSaToast(res.error || 'שגיאה בשמירה', 'error');
+                }
+            } catch { showSaToast('שגיאת תקשורת', 'error'); }
+        }
+        async function runLiveLoadTest() {
+            const btn = document.getElementById('runLoadTestBtn');
+            const box = document.getElementById('loadTestResultBox');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin ml-2"></i>מריץ בדיקת עומס (3 × 5)...';
+            box.classList.remove('hidden');
+            box.innerText = 'Running 3 companies x 5 concurrent inspectors stress test...';
+            try {
+                const res = await apiCall('RUN_LOAD_TEST', 'POST', {});
+                if (res.success && res.report) {
+                    box.innerText = JSON.stringify(res.report, null, 2);
+                    showSaToast(`בדיקת העומס עברה בהצלחה ב-${res.report.totalDurationMs}ms!`, 'success');
+                } else {
+                    box.innerText = JSON.stringify(res, null, 2);
+                    showSaToast('הבדיקה נכשלה', 'error');
+                }
+            } catch (e) {
+                box.innerText = 'Error running load test';
+                showSaToast('שגיאה בהרצת הבדיקה', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-bolt ml-2"></i>הפעל בדיקת עומס (3 × 5) עכשיו';
+            }
         }
 
         function downloadInvoicePDF() {
