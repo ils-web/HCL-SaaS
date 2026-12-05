@@ -84,6 +84,12 @@ interface AdminModalsProps {
   qrSettings: any
   setQrSettings: (val: any) => void
   saveQrSettings: (val: any) => void
+  activeDepts?: string[]
+  confirmAction?: (
+    title: string,
+    onConfirm: () => void,
+    options?: { variant?: "danger" | "warning" | "primary"; confirmLabel?: string }
+  ) => void
   
   reportsModalOpen: boolean
   setReportsModalOpen: (val: boolean) => void
@@ -123,7 +129,7 @@ export function AdminModals({
   reportsEnd, setReportsEnd, isReportsLoading, loadReports, reportsData, handlePrintReports,
   telegramBotToken, setTelegramBotToken, telegramChatId, setTelegramChatId,
   whatsappInstance, setWhatsappInstance, whatsappToken, setWhatsappToken,
-  qrSettings, setQrSettings, saveQrSettings,
+  qrSettings, setQrSettings, saveQrSettings, activeDepts = [], confirmAction,
   exportTasksToCSV, handleCleanupTasks, maxInspectors
 }: AdminModalsProps) {
   const [qrDept, setQrDept] = React.useState("")
@@ -136,14 +142,36 @@ export function AdminModals({
   const [localRequireInspectorPin, setLocalRequireInspectorPin] = React.useState(true)
   const [localInspectorPin, setLocalInspectorPin] = React.useState("2580")
 
+  // Controlled inputs for modal forms
+  const [newWorkerName, setNewWorkerName] = React.useState("")
+  const [newTeamName, setNewTeamName] = React.useState("")
+  const [newAreaName, setNewAreaName] = React.useState("")
+  const [newSystemName, setNewSystemName] = React.useState("")
+  const [cleanupDays, setCleanupDays] = React.useState<number>(180)
+
+  const wasWorkerQrOpenRef = React.useRef(false)
+  const wasQrOpenRef = React.useRef(false)
+  const wasWorkersOpenRef = React.useRef(false)
+  const wasConfigOpenRef = React.useRef(false)
+
+  const [workerQrGeneratedUrl, setWorkerQrGeneratedUrl] = React.useState("")
+  const [qrGeneratedUrl, setQrGeneratedUrl] = React.useState("")
+  const [activeConfigArea, setActiveConfigArea] = React.useState<string | null>(null)
+
   React.useEffect(() => {
-    if (qrSettings) {
+    const wasOpen = wasWorkerQrOpenRef.current
+    wasWorkerQrOpenRef.current = workerQrModalOpen
+    if (workerQrModalOpen && !wasOpen && qrSettings) {
       setLocalQrMode(qrSettings.mode || "24/7")
       setLocalQrStart(qrSettings.start || "08:00")
       setLocalQrEnd(qrSettings.end || "17:00")
-      if (qrSettings.autoAssignQrToWorker !== undefined) {
-        setLocalAutoAssignQr(Boolean(qrSettings.autoAssignQrToWorker))
-      }
+    }
+  }, [workerQrModalOpen, qrSettings])
+
+  React.useEffect(() => {
+    const wasOpen = wasQrOpenRef.current
+    wasQrOpenRef.current = qrModalOpen
+    if (qrModalOpen && !wasOpen && qrSettings) {
       if (qrSettings.requireInspectorPin !== undefined) {
         setLocalRequireInspectorPin(Boolean(qrSettings.requireInspectorPin))
       }
@@ -151,43 +179,213 @@ export function AdminModals({
         setLocalInspectorPin(String(qrSettings.inspectorPin))
       }
     }
-  }, [workerQrModalOpen, workersModalOpen, qrModalOpen, qrSettings])
+  }, [qrModalOpen, qrSettings])
 
-  const [workerQrGeneratedUrl, setWorkerQrGeneratedUrl] = React.useState("")
-  const [qrGeneratedUrl, setQrGeneratedUrl] = React.useState("")
-  const [activeConfigArea, setActiveConfigArea] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    const wasOpen = wasWorkersOpenRef.current
+    wasWorkersOpenRef.current = workersModalOpen
+    if (workersModalOpen && !wasOpen) {
+      setNewWorkerName("")
+      if (qrSettings && qrSettings.autoAssignQrToWorker !== undefined) {
+        setLocalAutoAssignQr(Boolean(qrSettings.autoAssignQrToWorker))
+      }
+    }
+  }, [workersModalOpen, qrSettings])
+
+  React.useEffect(() => {
+    const wasOpen = wasConfigOpenRef.current
+    wasConfigOpenRef.current = configModalOpen
+    if (configModalOpen && !wasOpen) {
+      setNewAreaName("")
+      setNewSystemName("")
+      const areaKeys = categories ? Object.keys(categories) : []
+      if (areaKeys.length > 0 && (!activeConfigArea || !categories?.[activeConfigArea])) {
+        setActiveConfigArea(areaKeys[0])
+      }
+    }
+  }, [configModalOpen, categories, activeConfigArea])
+
+  const combinedDeptOptions = React.useMemo(() => {
+    return Array.from(
+      new Set([
+        ...activeDepts,
+        ...tasks.map(t => t.dept)
+      ].filter(d => d && d !== "QR"))
+    )
+  }, [activeDepts, tasks])
+
+  const handleAddWorkerItem = () => {
+    const val = newWorkerName.trim()
+    if (!val) return
+    if (workers.find(wx => wx.name === val)) {
+      toast("שם עובד כבר קיים", "error")
+      return
+    }
+    setWorkers([...workers, { id: "", name: val, isQrDuty: false }])
+    setNewWorkerName("")
+  }
+
+  const handleSaveWorkers = async () => {
+    const val = newWorkerName.trim()
+    const finalWorkers = [...workers]
+    if (val && !finalWorkers.find(wx => wx.name === val)) {
+      finalWorkers.push({ id: "", name: val, isQrDuty: false })
+    }
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/${tenantId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SAVE_WORKERS",
+          workers: finalWorkers,
+          autoAssignQrToWorker: localAutoAssignQr
+        })
+      })
+      const out = await res.json()
+      if (out.status === "success") {
+        if (out.qrSettings) setQrSettings(out.qrSettings)
+        setNewWorkerName("")
+        toast("רשימת העובדים והגדרות ניתוב QR נשמרו", "success")
+        setWorkersModalOpen(false)
+        loadTasks()
+      } else {
+        toast(out.message || "שגיאה בשמירה", "error")
+      }
+    } catch (e) {
+      toast("שגיאת תקשורת", "error")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleAddTeamItem = () => {
+    const val = newTeamName.trim()
+    if (!val) return
+    if (teams.find(tx => tx.name === val)) {
+      toast("צוות כבר קיים", "error")
+      return
+    }
+    setTeams([...teams, { id: "t_" + Date.now(), name: val }])
+    setNewTeamName("")
+  }
+
+  const handleSaveTeams = async () => {
+    const val = newTeamName.trim()
+    const finalTeams = [...teams]
+    if (val && !finalTeams.find(tx => tx.name === val)) {
+      finalTeams.push({ id: "t_" + Date.now(), name: val })
+    }
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/${tenantId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SAVE_TEAMS", teams: finalTeams.map(t => t.name) })
+      })
+      const out = await res.json()
+      if (out.status === "success" || !out.error) {
+        setNewTeamName("")
+        toast("רשימת הצוותים נשמרה", "success")
+        setTeamsModalOpen(false)
+        loadTasks()
+      } else {
+        toast(out.message || "שגיאה בשמירה", "error")
+      }
+    } catch (e) {
+      toast("שגיאת תקשורת", "error")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleAddAreaItem = () => {
+    const val = newAreaName.trim()
+    if (!val) return
+    if (!categories || !categories[val]) {
+      setCategories({ ...(categories || {}), [val]: [] })
+      setNewAreaName("")
+      setActiveConfigArea(val)
+    } else {
+      toast("אזור זה כבר קיים", "info")
+    }
+  }
+
+  const handleAddSystemItem = () => {
+    const val = newSystemName.trim()
+    if (!val || !activeConfigArea) return
+    if (!(categories?.[activeConfigArea] || []).includes(val)) {
+      const newC = { ...(categories || {}) }
+      if (!newC[activeConfigArea]) newC[activeConfigArea] = []
+      newC[activeConfigArea] = [...newC[activeConfigArea], val]
+      setCategories(newC)
+      setNewSystemName("")
+    } else {
+      toast("מערכת זו כבר קיימת באזור הנבחר", "info")
+    }
+  }
+
+  const handleSaveCategories = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/${tenantId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SAVE_CATEGORIES", categories, systemTeams })
+      })
+      const out = await res.json()
+      if (out.status === "success" || !out.error) {
+        toast("הגדרות נשמרו בהצלחה", "success")
+        setConfigModalOpen(false)
+        loadTasks()
+      } else {
+        toast(out.message || "שגיאה בשמירה", "error")
+      }
+    } catch (e) {
+      toast("שגיאת תקשורת", "error")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSaveIntegrations = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`/api/${tenantId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SAVE_INTEGRATIONS", telegramBotToken, telegramChatId, whatsappInstance, whatsappToken })
+      })
+      const out = await res.json()
+      if (out.status === "success") {
+        toast("אינטגרציות נשמרו בהצלחה", "success")
+        setIntegrationsModalOpen(false)
+        loadTasks()
+      } else {
+        toast(out.message || "שגיאה בשמירת אינטגרציות", "error")
+      }
+    } catch (e) {
+      toast("שגיאת רשת", "error")
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <>
+      {/* 1. Print / WorkerApp Dispatch Modal */}
       <Modal 
         isOpen={printModalOpen} 
         onClose={() => !isOutputProcessing && setPrintModalOpen(false)} 
         title={printMode === "app" ? "שליחה לאפליקציית עובד" : "הגדרות הדפסה"}
-      >
-        <div className="space-y-4">
-          {printMode === "print" && (
-            <div className="mb-4">
-              <label className="block text-sm font-bold text-gray-700 mb-1">שפת הדפסה</label>
-              <Select value={printLang} onChange={e => setPrintLang(e.target.value)} disabled={isOutputProcessing} className="w-full">
-                <option value="he">עברית</option>
-                <option value="ru">Русский</option>
-                <option value="en">English</option>
-                <option value="ar">العربية</option>
-              </Select>
-            </div>
-          )}
-          <div>
-            <label className="block text-sm font-bold text-gray-700 mb-1">{printMode === "app" ? "בחר עובד לקבלת המשימות" : "שיוך לעובד (אופציונלי)"}</label>
-            <Select value={printWorker} onChange={e => setPrintWorker(e.target.value)} disabled={isOutputProcessing} className="w-full">
-              <option value="">-- {printMode === "app" ? "כל העובדים / ללא שיוך" : "ללא שיוך מיוחד"} --</option>
-              {workers.map(w => (
-                <option key={w.id} value={w.name}>{w.name}</option>
-              ))}
-            </Select>
-          </div>
-          <div className="pt-4 flex gap-3">
+        subtitle={printMode === "app" ? "שיוך משימות נבחרות ושליחת התראה ל-WorkerApp" : "בחירת שפת תרגום ושיוך עובד לכרטיסי העבודה"}
+        icon={printMode === "app" ? "fa-mobile-alt" : "fa-print"}
+        iconVariant={printMode === "app" ? "purple" : "indigo"}
+        size="sm"
+        footer={
+          <>
             <Button 
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-11 flex items-center justify-center gap-2" 
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl flex items-center justify-center gap-2 shadow-sm" 
               onClick={executeOutputSequence}
               disabled={isOutputProcessing}
             >
@@ -203,42 +401,74 @@ export function AdminModals({
                 </>
               )}
             </Button>
-            <Button variant="outline" className="w-full h-11" disabled={isOutputProcessing} onClick={() => setPrintModalOpen(false)}>ביטול</Button>
+            <Button variant="outline" className="h-11 px-6 rounded-xl font-bold" disabled={isOutputProcessing} onClick={() => setPrintModalOpen(false)}>ביטול</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {printMode === "print" && (
+            <div>
+              <label className="block text-sm font-bold text-gray-700 mb-1.5">שפת הדפסה</label>
+              <Select value={printLang} onChange={e => setPrintLang(e.target.value)} disabled={isOutputProcessing} className="w-full h-11">
+                <option value="he">עברית</option>
+                <option value="ru">Русский</option>
+                <option value="en">English</option>
+                <option value="ar">العربية</option>
+              </Select>
+            </div>
+          )}
+          <div>
+            <label className="block text-sm font-bold text-gray-700 mb-1.5">{printMode === "app" ? "בחר עובד לקבלת המשימות" : "שיוך לעובד (אופציונלי)"}</label>
+            <Select value={printWorker} onChange={e => setPrintWorker(e.target.value)} disabled={isOutputProcessing} className="w-full h-11">
+              <option value="">-- {printMode === "app" ? "כל העובדים / ללא שיוך" : "ללא שיוך מיוחד"} --</option>
+              {workers.map(w => (
+                <option key={w.id} value={w.name}>{w.name}</option>
+              ))}
+            </Select>
           </div>
         </div>
       </Modal>
 
-      {/* Worker QR Modal */}
-      <Modal isOpen={workerQrModalOpen} onClose={() => setWorkerQrModalOpen(false)} title="אפליקציית דיווח (QR)">
+      {/* 2. Worker Report QR Modal */}
+      <Modal
+        isOpen={workerQrModalOpen}
+        onClose={() => setWorkerQrModalOpen(false)}
+        title="אפליקציית דיווח (Report QR)"
+        subtitle="יצירת קוד QR לדיווח תקלות מהשטח והגדרת שעות פעילות"
+        icon="fa-qrcode"
+        iconVariant="blue"
+        size="md"
+        footer={
+          <Button variant="outline" className="w-full h-11 rounded-xl font-bold" onClick={() => setWorkerQrModalOpen(false)}>
+            סגור
+          </Button>
+        }
+      >
         <div className="space-y-4 text-center">
-          <p className="text-gray-600 mb-4 font-medium">יצירת קוד QR לדיווח תקלות כללי (עבור עובדים ואורחים)</p>
-          
-          <div className="flex flex-col gap-2 mb-4 text-right" dir="rtl">
-            <label className="font-bold text-gray-700">בחר מחלקה לדיווח (אופציונלי):</label>
-            <div className="flex gap-2">
-              <select 
-                className="flex-grow p-3 bg-gray-50 border rounded-xl font-bold outline-none"
-                value={qrDept}
-                onChange={(e) => setQrDept(e.target.value)}
-              >
-                <option value="">-- כללי (ללא מחלקה) --</option>
-                {Array.from(new Set(tasks.map(t => t.dept).filter(Boolean))).map(d => (
-                  <option key={d} value={d}>{d}</option>
-                ))}
-                <option value="custom">-- אחר (הזן ידנית) --</option>
-              </select>
-            </div>
+          <div className="flex flex-col gap-2 text-right" dir="rtl">
+            <label className="font-bold text-sm text-gray-700">בחר מחלקה לדיווח (אופציונלי):</label>
+            <Select 
+              className="w-full h-11 bg-gray-50 font-bold"
+              value={qrDept}
+              onChange={(e) => setQrDept(e.target.value)}
+            >
+              <option value="">-- כללי (ללא מחלקה) --</option>
+              {combinedDeptOptions.map(d => (
+                <option key={d} value={d}>{d}</option>
+              ))}
+              <option value="custom">-- אחר (הזן ידנית) --</option>
+            </Select>
             {qrDept === 'custom' && (
               <Input 
                 placeholder="הכנס שם מחלקה..." 
                 value={qrCustomDept} 
                 onChange={(e) => setQrCustomDept(e.target.value)} 
-                className="mt-2 text-right"
+                className="mt-1 text-right h-11"
               />
             )}
           </div>
 
-          <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold h-12" onClick={() => {
+          <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-11 rounded-xl" onClick={() => {
             const deptToUse = qrDept === 'custom' ? qrCustomDept : qrDept;
             const url = window.location.origin + "/report.html?tenantId=" + tenantId + (deptToUse ? "&dept=" + encodeURIComponent(deptToUse) : "");
             setWorkerQrGeneratedUrl(url);
@@ -472,10 +702,22 @@ export function AdminModals({
         </div>
       </Modal>
 
-      {/* Inspector QR Modal */}
-      <Modal isOpen={qrModalOpen} onClose={() => setQrModalOpen(false)} title="אפליקציית מפקח (QR) ואבטחה">
+      {/* 3. Inspector QR Modal */}
+      <Modal
+        isOpen={qrModalOpen}
+        onClose={() => setQrModalOpen(false)}
+        title="אפליקציית מפקח (QR) ואבטחה"
+        subtitle="יצירת קוד QR מאובטח למפקחים, הגדרת PIN וניהול מכשירים"
+        icon="fa-user-shield"
+        iconVariant="purple"
+        size="md"
+        footer={
+          <Button variant="outline" className="w-full h-11 rounded-xl font-bold" onClick={() => setQrModalOpen(false)}>
+            סגור
+          </Button>
+        }
+      >
         <div className="space-y-4 text-center" dir="rtl">
-          <p className="text-gray-600 mb-2 font-medium text-sm">יצירת קוד QR מאובטח לאפליקציית מפקח והגדרת קוד גישה (PIN)</p>
 
           {/* Inspector Security & PIN Settings */}
           <div className="bg-indigo-50/70 border border-indigo-200 rounded-xl p-4 text-right space-y-3">
@@ -534,28 +776,38 @@ export function AdminModals({
                 </div>
                 <button
                   type="button"
-                  onClick={async () => {
+                  onClick={() => {
                     const count = (qrSettings?.inspectorDevices || []).length;
                     if (count === 0) {
                       toast("אין כרגע מכשירים מחוברים לאיפוס", "info");
                       return;
                     }
-                    if (!confirm(`האם לנתק את כל ${count} המכשירים המחוברים? המפקחים יצטרכו לסרוק את ה-QR מחדש.`)) return;
-                    try {
-                      const res = await fetch(`/api/${tenantId}`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ action: "RESET_INSPECTOR_DEVICES" })
-                      });
-                      const out = await res.json();
-                      if (out.status === "success") {
-                        setQrSettings({ ...qrSettings, inspectorDevices: [] });
-                        toast("כל מכשירי המפקחים נותקו ואופסו בהצלחה", "success");
-                      } else {
-                        toast(out.error || "שגיאה באיפוס מכשירים", "error");
+                    const runReset = async () => {
+                      try {
+                        const res = await fetch(`/api/${tenantId}`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "RESET_INSPECTOR_DEVICES" })
+                        });
+                        const out = await res.json();
+                        if (out.status === "success") {
+                          setQrSettings({ ...qrSettings, inspectorDevices: [] });
+                          toast("כל מכשירי המפקחים נותקו ואופסו בהצלחה", "success");
+                        } else {
+                          toast(out.error || "שגיאה באיפוס מכשירים", "error");
+                        }
+                      } catch (e) {
+                        toast("שגיאה באיפוס מכשירים", "error");
                       }
-                    } catch (e) {
-                      toast("שגיאה באיפוס מכשירים", "error");
+                    };
+                    if (confirmAction) {
+                      confirmAction(
+                        `האם לנתק את כל ${count} המכשירים המחוברים? המפקחים יצטרכו לסרוק את ה-QR מחדש.`,
+                        runReset,
+                        { variant: "danger", confirmLabel: "נתק מכשירים" }
+                      );
+                    } else if (window.confirm(`האם לנתק את כל ${count} המכשירים המחוברים?`)) {
+                      runReset();
                     }
                   }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold transition-all shadow-sm ${
@@ -678,11 +930,38 @@ export function AdminModals({
         </div>
       </Modal>
 
-      {/* Workers Management Modal */}
-      <Modal isOpen={workersModalOpen} onClose={() => setWorkersModalOpen(false)} title="ניהול עובדים וניתוב QR">
-        <div className="space-y-4 max-h-[72vh] overflow-y-auto custom-scrollbar p-1" dir="rtl">
+      {/* 4. Workers Management Modal */}
+      <Modal
+        isOpen={workersModalOpen}
+        onClose={() => { setWorkersModalOpen(false); loadTasks(); }}
+        title="ניהול עובדים וניתוב QR"
+        subtitle="הוספת עובדים, שיוך לצוותים והגדרת אחראי QR בכל צוות"
+        icon="fa-user-friends"
+        iconVariant="amber"
+        size="lg"
+        footer={
+          <>
+            <Button
+              disabled={loading}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-sm"
+              onClick={handleSaveWorkers}
+            >
+              {loading ? <><i className="fas fa-spinner fa-spin ml-2"></i>שומר...</> : <><i className="fas fa-save ml-2"></i>שמור שינויים</>}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={loading}
+              className="h-11 px-6 rounded-xl font-bold"
+              onClick={() => { setWorkersModalOpen(false); loadTasks(); }}
+            >
+              ביטול
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4" dir="rtl">
           {/* Auto-assign QR Reports Toggle Banner */}
-          <div className="bg-purple-50 border border-purple-200 rounded-xl p-3.5 text-right shadow-xs">
+          <div className="bg-purple-50 border border-purple-200 rounded-2xl p-3.5 text-right shadow-xs">
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -736,12 +1015,11 @@ export function AdminModals({
                 <div className="flex items-center gap-2">
                   <label className="text-sm font-bold text-gray-600 w-14">צוות:</label>
                   <Select 
-                    className="flex-1 border-gray-300 rounded shadow-sm px-2 py-1 text-sm font-bold bg-white" 
+                    className="flex-1 border-gray-300 rounded shadow-sm text-sm font-bold bg-white" 
                     value={w.teamId || ""}
                     onChange={e => {
                       const newTeamId = e.target.value;
                       const newW = [...workers];
-                      // If this worker is QR duty, ensure only one QR duty worker per team
                       if (newW[idx].isQrDuty && newTeamId) {
                         newW.forEach((other, oIdx) => {
                           if (oIdx !== idx && other.teamId === newTeamId) {
@@ -766,7 +1044,6 @@ export function AdminModals({
                       const newW = [...workers];
                       const nextDuty = !Boolean(newW[idx].isQrDuty);
                       const targetTeamId = newW[idx].teamId || "";
-                      // If enabling QR duty for this worker, unset other duty workers in the same brigade
                       if (nextDuty && targetTeamId) {
                         newW.forEach((other, oIdx) => {
                           if (oIdx !== idx && (other.teamId || "") === targetTeamId) {
@@ -827,73 +1104,53 @@ export function AdminModals({
           
           <div className="flex gap-2 mt-4 pt-4 border-t border-gray-200">
             <Input 
-              id="newWorkerName"
+              value={newWorkerName}
+              onChange={e => setNewWorkerName(e.target.value)}
               placeholder="שם העובד החדש..." 
               className="flex-grow"
               onKeyDown={e => {
-                if(e.key === "Enter") {
-                  const val = (e.target as HTMLInputElement).value.trim();
-                  if(val) {
-                    if(workers.find(wx => wx.name === val)) return toast("שם עובד כבר קיים", "error");
-                    setWorkers([...workers, { id: "", name: val, isQrDuty: false }]);
-                    (e.target as HTMLInputElement).value = "";
-                  }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddWorkerItem();
                 }
               }}
             />
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => {
-              const inp = document.getElementById("newWorkerName") as HTMLInputElement;
-              const val = inp.value.trim();
-              if(val) {
-                if(workers.find(wx => wx.name === val)) return toast("שם עובד כבר קיים", "error");
-                setWorkers([...workers, { id: "", name: val, isQrDuty: false }]);
-                inp.value = "";
-              }
-            }}><i className="fas fa-plus"></i></Button>
-          </div>
-
-          <div className="flex gap-3 pt-4 border-t border-gray-200">
-            <Button className="w-full" onClick={async () => {
-              const inp = document.getElementById("newWorkerName") as HTMLInputElement;
-              const val = inp?.value.trim();
-              let finalWorkers = [...workers];
-              if(val) {
-                if(!finalWorkers.find(wx => wx.name === val)) {
-                  finalWorkers.push({ id: "", name: val, isQrDuty: false });
-                }
-              }
-              setLoading(true);
-              try {
-                const res = await fetch(`/api/${tenantId}`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    action: "SAVE_WORKERS",
-                    workers: finalWorkers,
-                    autoAssignQrToWorker: localAutoAssignQr
-                  })
-                });
-                const out = await res.json();
-                if(out.status === "success") {
-                  if (out.qrSettings) setQrSettings(out.qrSettings);
-                  toast("רשימת העובדים והגדרות ניתוב QR נשמרו", "success");
-                  setWorkersModalOpen(false);
-                  loadTasks();
-                } else {
-                  toast(out.message || "שגיאה בשמירה", "error");
-                }
-              } catch(e) { toast("שגיאת תקשורת", "error"); }
-              setLoading(false);
-            }}>שמור שינויים</Button>
-            <Button variant="outline" className="w-full" onClick={() => { setWorkersModalOpen(false); loadTasks(); }}>ביטול</Button>
+            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white px-4" onClick={handleAddWorkerItem}><i className="fas fa-plus"></i></Button>
           </div>
         </div>
       </Modal>
 
-      {/* Teams Management Modal */}
-      <Modal isOpen={teamsModalOpen} onClose={() => setTeamsModalOpen(false)} title="ניהול צוותים">
-        <div className="space-y-4 max-h-[70vh] overflow-y-auto custom-scrollbar p-1" dir="rtl">
-          <p className="text-xs text-gray-500 mb-2">באפשרותך לשנות את סדר הצוותים (והלשוניות) באמצעות החצים למעלה/למטה:</p>
+      {/* 5. Teams Management Modal */}
+      <Modal
+        isOpen={teamsModalOpen}
+        onClose={() => { setTeamsModalOpen(false); loadTasks(); }}
+        title="ניהול צוותים"
+        subtitle="הוספת צוותי עבודה וקביעת סדר הצגת הלשוניות בפאנל"
+        icon="fa-users-cog"
+        iconVariant="emerald"
+        size="md"
+        footer={
+          <>
+            <Button
+              disabled={loading}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-sm"
+              onClick={handleSaveTeams}
+            >
+              {loading ? <><i className="fas fa-spinner fa-spin ml-2"></i>שומר...</> : <><i className="fas fa-save ml-2"></i>שמור שינויים</>}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={loading}
+              className="h-11 px-6 rounded-xl font-bold"
+              onClick={() => { setTeamsModalOpen(false); loadTasks(); }}
+            >
+              ביטול
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4" dir="rtl">
+          <p className="text-xs text-gray-500">באפשרותך לשנות את סדר הצוותים (והלשוניות) באמצעות החצים למעלה/למטה:</p>
           {teams.length === 0 ? (
             <div className="text-center text-gray-400 p-4">אין צוותים מוגדרים</div>
           ) : (
@@ -949,224 +1206,194 @@ export function AdminModals({
           
           <div className="flex gap-2 mt-4 pt-4 border-t border-gray-200">
             <Input 
-              id="newTeamName"
+              value={newTeamName}
+              onChange={e => setNewTeamName(e.target.value)}
               placeholder="שם צוות חדש..." 
               className="flex-grow"
               onKeyDown={e => {
-                if(e.key === "Enter") {
-                  const val = (e.target as HTMLInputElement).value.trim();
-                  if(val) {
-                    if(teams.find(tx => tx.name === val)) return toast("צוות כבר קיים", "error");
-                    setTeams([...teams, { id: "t_"+Date.now(), name: val }]);
-                    (e.target as HTMLInputElement).value = "";
-                  }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddTeamItem();
                 }
               }}
             />
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => {
-              const inp = document.getElementById("newTeamName") as HTMLInputElement;
-              const val = inp.value.trim();
-              if(val) {
-                if(teams.find(tx => tx.name === val)) return toast("צוות כבר קיים", "error");
-                setTeams([...teams, { id: "t_"+Date.now(), name: val }]);
-                inp.value = "";
-              }
-            }}><i className="fas fa-plus"></i></Button>
-          </div>
-
-          <div className="flex gap-3 pt-4 border-t border-gray-200">
-            <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white" onClick={async () => {
-              const inp = document.getElementById("newTeamName") as HTMLInputElement;
-              const val = inp?.value.trim();
-              let finalTeams = [...teams];
-              if(val) {
-                if(!finalTeams.find(tx => tx.name === val)) {
-                  finalTeams.push({ id: "t_"+Date.now(), name: val });
-                }
-              }
-              setLoading(true);
-              try {
-                const res = await fetch(`/api/${tenantId}`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ action: "SAVE_TEAMS", teams: finalTeams.map(t => t.name) })
-                });
-                const out = await res.json();
-                if(out.status === "success" || !out.error) {
-                  toast("רשימת הצוותים נשמרה", "success");
-                  setTeamsModalOpen(false);
-                  loadTasks();
-                } else {
-                  toast(out.message || "שגיאה בשמירה", "error");
-                }
-              } catch(e) { toast("שגיאת תקשורת", "error"); }
-              setLoading(false);
-            }}>שמור שינויים</Button>
-            <Button variant="outline" className="w-full" onClick={() => { setTeamsModalOpen(false); loadTasks(); }}>ביטול</Button>
+            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white px-4" onClick={handleAddTeamItem}><i className="fas fa-plus"></i></Button>
           </div>
         </div>
       </Modal>
 
-      {/* Config Modal (Categories & Systems) */}
-      <Modal isOpen={configModalOpen} onClose={() => setConfigModalOpen(false)} title="ניהול מערכות נבדקות" className="max-w-4xl w-full">
-        <div className="h-[70vh] flex flex-col md:flex-row gap-4 p-1">
+      {/* 6. Config Modal (Categories & Systems) */}
+      <Modal
+        isOpen={configModalOpen}
+        onClose={() => { setConfigModalOpen(false); loadTasks(); }}
+        title="ניהול אזורים ומערכות נבדקות"
+        subtitle="הגדרת תבנית הבדיקה למפקחים וניתוב אוטומטי לצוותים"
+        icon="fa-sliders-h"
+        iconVariant="indigo"
+        size="xl"
+        footer={
+          <>
+            <Button
+              disabled={loading}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-sm"
+              onClick={handleSaveCategories}
+            >
+              {loading ? <><i className="fas fa-spinner fa-spin ml-2"></i>שומר...</> : <><i className="fas fa-save ml-2"></i>שמור שינויים</>}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={loading}
+              className="h-11 px-6 rounded-xl font-bold"
+              onClick={() => { setConfigModalOpen(false); loadTasks(); }}
+            >
+              ביטול
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-h-[420px]">
           {/* Areas List (Right in RTL) */}
-          <div className="w-full md:w-1/2 flex flex-col gap-2 border-l pl-4 overflow-y-auto custom-scrollbar bg-gray-50/50 p-2 rounded-xl border border-gray-100">
-            <h3 className="font-bold text-gray-800 mb-2 border-b pb-2 text-center">אזורי בדיקה (כמו אמבטיה, חדר)</h3>
+          <div className="flex flex-col gap-2 bg-gray-50/70 p-3.5 rounded-2xl border border-gray-200">
+            <h3 className="font-black text-gray-800 mb-2 border-b pb-2 text-center text-sm">אזורי בדיקה (כמו אמבטיה, חדר)</h3>
             
-            <div className="flex gap-2 mb-4">
+            <div className="flex gap-2 mb-3">
               <Input 
-                id="newAreaName"
+                value={newAreaName}
+                onChange={e => setNewAreaName(e.target.value)}
                 placeholder="הוסף אזור..." 
                 className="flex-grow text-sm"
                 onKeyDown={e => {
-                  if(e.key === "Enter") {
-                    const val = (e.target as HTMLInputElement).value.trim();
-                    if(val && (!categories || !categories[val])) {
-                      setCategories({ ...(categories || {}), [val]: [] });
-                      (e.target as HTMLInputElement).value = "";
-                      setActiveConfigArea(val);
-                    }
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddAreaItem();
                   }
                 }}
               />
-              <Button className="bg-indigo-600 hover:bg-indigo-700 px-3" onClick={() => {
-                const inp = document.getElementById("newAreaName") as HTMLInputElement;
-                const val = inp.value.trim();
-                if(val && (!categories || !categories[val])) {
-                  setCategories({ ...(categories || {}), [val]: [] });
-                  inp.value = "";
-                  setActiveConfigArea(val);
-                }
-              }}><i className="fas fa-plus"></i></Button>
+              <Button className="bg-indigo-600 hover:bg-indigo-700 px-3" onClick={handleAddAreaItem}><i className="fas fa-plus"></i></Button>
             </div>
 
-            {categories && Object.keys(categories).map(area => (
-              <div 
-                key={area} 
-                className={`flex justify-between items-center p-3 rounded-lg cursor-pointer border transition-colors ${activeConfigArea === area ? 'bg-indigo-100 border-indigo-300 shadow-inner' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'}`}
-                onClick={() => setActiveConfigArea(area)}
-              >
-                {area !== 'כללי' ? (
-                  <button className="text-red-500 hover:text-red-700 p-1" onClick={(e) => {
-                    e.stopPropagation();
-                    const newC = {...categories};
-                    delete newC[area];
-                    setCategories(newC);
-                    if(activeConfigArea === area) setActiveConfigArea(null);
-                  }}>
-                    <i className="fas fa-trash-alt"></i>
-                  </button>
-                ) : <div className="w-6"></div>}
-                <span className="font-bold text-gray-800 ml-auto mr-4">{area}</span>
-              </div>
-            ))}
+            <div className="space-y-2 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+              {categories && Object.keys(categories).map(area => (
+                <div 
+                  key={area} 
+                  className={`flex justify-between items-center p-3 rounded-xl cursor-pointer border transition-colors ${activeConfigArea === area ? 'bg-indigo-100 border-indigo-300 shadow-inner' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-2xs'}`}
+                  onClick={() => setActiveConfigArea(area)}
+                >
+                  {area !== 'כללי' ? (
+                    <button className="text-red-500 hover:text-red-700 p-1" onClick={(e) => {
+                      e.stopPropagation();
+                      const newC = {...categories};
+                      delete newC[area];
+                      setCategories(newC);
+                      if (activeConfigArea === area) {
+                        const remKeys = Object.keys(newC);
+                        setActiveConfigArea(remKeys.length > 0 ? remKeys[0] : null);
+                      }
+                    }}>
+                      <i className="fas fa-trash-alt"></i>
+                    </button>
+                  ) : <div className="w-6"></div>}
+                  <span className="font-bold text-gray-800 ml-auto mr-3 text-sm">{area}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* Systems List (Left in RTL) */}
-          <div className="w-full md:w-1/2 flex flex-col gap-2 overflow-y-auto custom-scrollbar pr-4">
-            <h3 className="font-bold text-gray-800 mb-2 border-b pb-2 text-center bg-gray-100 rounded py-1">מערכות ב: {activeConfigArea || '...'}</h3>
+          <div className="flex flex-col gap-2 bg-white p-3.5 rounded-2xl border border-gray-200">
+            <h3 className="font-black text-gray-800 mb-2 border-b pb-2 text-center bg-gray-100 rounded-xl py-1.5 text-sm">מערכות ב: {activeConfigArea || '...'}</h3>
             {!activeConfigArea ? (
-              <div className="text-gray-400 text-center py-4">בחר אזור מימין</div>
+              <div className="text-gray-400 text-center py-8 text-sm">בחר אזור מימין</div>
             ) : (
               <>
-                <div className="flex gap-2 mb-4">
+                <div className="flex gap-2 mb-3">
                   <Input 
-                    id="newSystemName"
+                    value={newSystemName}
+                    onChange={e => setNewSystemName(e.target.value)}
                     placeholder="הוסף מערכת (כמו דוש, שקע)..." 
                     className="flex-grow text-sm"
                     onKeyDown={e => {
-                      if(e.key === "Enter") {
-                        const val = (e.target as HTMLInputElement).value.trim();
-                        if(val && !(categories[activeConfigArea] || []).includes(val)) {
-                          const newC = {...categories};
-                          if(!newC[activeConfigArea]) newC[activeConfigArea] = [];
-                          newC[activeConfigArea].push(val);
-                          setCategories(newC);
-                          (e.target as HTMLInputElement).value = "";
-                        }
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSystemItem();
                       }
                     }}
                   />
-                  <Button className="bg-indigo-600 hover:bg-indigo-700 px-3" onClick={() => {
-                    const inp = document.getElementById("newSystemName") as HTMLInputElement;
-                    const val = inp.value.trim();
-                    if(val && !(categories[activeConfigArea] || []).includes(val)) {
-                      const newC = {...categories};
-                      if(!newC[activeConfigArea]) newC[activeConfigArea] = [];
-                      newC[activeConfigArea].push(val);
-                      setCategories(newC);
-                      inp.value = "";
-                    }
-                  }}><i className="fas fa-plus"></i></Button>
+                  <Button className="bg-indigo-600 hover:bg-indigo-700 px-3" onClick={handleAddSystemItem}><i className="fas fa-plus"></i></Button>
                 </div>
 
-                {(categories[activeConfigArea] || []).length === 0 ? (
-                  <div className="text-center text-gray-400 p-4">אין מערכות מוגדרות</div>
-                ) : (
-                  (categories[activeConfigArea] || []).map((sys: string, idx: number) => (
-                    <div key={idx} className="flex flex-col bg-white p-3 rounded-lg border border-gray-200 shadow-sm gap-2 hover:shadow-md transition-shadow">
-                      <div className="flex justify-between items-start w-full gap-2">
-                        <span className="font-bold text-gray-800 text-sm break-words flex-1 text-right">{sys}</span>
-                        <button className="text-red-500 hover:text-red-700 p-1 flex-shrink-0" onClick={() => {
-                          const newC = {...categories};
-                          newC[activeConfigArea] = newC[activeConfigArea].filter((s: string) => s !== sys);
-                          setCategories(newC);
-                        }}>
-                          <i className="fas fa-times"></i>
-                        </button>
+                <div className="space-y-2.5 max-h-[380px] overflow-y-auto custom-scrollbar pr-1">
+                  {(categories[activeConfigArea] || []).length === 0 ? (
+                    <div className="text-center text-gray-400 p-4 text-sm">אין מערכות מוגדרות</div>
+                  ) : (
+                    (categories[activeConfigArea] || []).map((sys: string, idx: number) => (
+                      <div key={idx} className="flex flex-col bg-gray-50/70 p-3 rounded-xl border border-gray-200 shadow-2xs gap-2">
+                        <div className="flex justify-between items-start w-full gap-2">
+                          <span className="font-bold text-gray-800 text-sm break-words flex-1 text-right">{sys}</span>
+                          <button className="text-red-500 hover:text-red-700 p-1 flex-shrink-0" onClick={() => {
+                            const newC = {...categories};
+                            newC[activeConfigArea] = newC[activeConfigArea].filter((s: string) => s !== sys);
+                            setCategories(newC);
+                          }}>
+                            <i className="fas fa-times"></i>
+                          </button>
+                        </div>
+                        <div className="flex flex-col gap-1 w-full border-t border-gray-200/70 pt-2">
+                          <span className="text-xs text-gray-500 font-bold text-right">צוות מטפל:</span>
+                          <Select 
+                            className="w-full h-9 text-sm rounded-lg border-gray-300 bg-white"
+                            value={systemTeams[sys] || ""}
+                            onChange={(e) => {
+                              setSystemTeams({...systemTeams, [sys]: e.target.value})
+                            }}
+                            dir="rtl"
+                          >
+                            <option value="">-- ללא משויך --</option>
+                            {teams.map(t => (
+                              <option key={t.id} value={t.name}>{t.name}</option>
+                            ))}
+                          </Select>
+                        </div>
                       </div>
-                      <div className="flex flex-col gap-1 w-full mt-1 border-t border-gray-50 pt-2">
-                        <span className="text-xs text-gray-500 font-medium text-right">צוות מטפל:</span>
-                        <Select 
-                          className="w-full h-9 text-sm rounded-md border-gray-300 bg-gray-50 focus:ring-2 focus:ring-indigo-500 transition-all outline-none"
-                          value={systemTeams[sys] || ""}
-                          onChange={(e) => {
-                            setSystemTeams({...systemTeams, [sys]: e.target.value})
-                          }}
-                          dir="rtl"
-                        >
-                          <option value="">-- ללא משויך --</option>
-                          {teams.map(t => (
-                            <option key={t.id} value={t.name}>{t.name}</option>
-                          ))}
-                        </Select>
-                      </div>
-                    </div>
-                  ))
-                )}
+                    ))
+                  )}
+                </div>
               </>
             )}
           </div>
         </div>
-
-        <div className="flex gap-3 pt-4 mt-4 border-t border-gray-200">
-          <Button className="w-full bg-green-600 hover:bg-green-700 text-white font-bold h-12 text-lg" onClick={async () => {
-            setLoading(true);
-            try {
-              const res = await fetch(`/api/${tenantId}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: "SAVE_CATEGORIES", categories, systemTeams })
-              });
-              const out = await res.json();
-              if(out.status === "success" || !out.error) {
-                toast("הגדרות נשמרו בהצלחה", "success");
-                setConfigModalOpen(false);
-                loadTasks();
-              } else {
-                toast(out.message || "שגיאה בשמירה", "error");
-              }
-            } catch(e) { toast("שגיאת תקשורת", "error"); }
-            setLoading(false);
-          }}>שמור שינויים</Button>
-          <Button variant="outline" className="w-full" onClick={() => { setConfigModalOpen(false); loadTasks(); }}>סגור</Button>
-        </div>
       </Modal>
 
-      {/* Integrations Modal */}
-      <Modal isOpen={integrationsModalOpen} onClose={() => setIntegrationsModalOpen(false)} title="אינטגרציות (Telegram / WhatsApp)">
-        <div className="space-y-6 max-h-[75vh] overflow-y-auto p-1 custom-scrollbar" dir="rtl">
+      {/* 7. Integrations Modal */}
+      <Modal
+        isOpen={integrationsModalOpen}
+        onClose={() => { setIntegrationsModalOpen(false); loadTasks(); }}
+        title="אינטגרציות והתראות (Telegram / WhatsApp)"
+        subtitle="חיבור בוט התראות לטלגרם ו-WhatsApp עבור דיווחים וחריגות"
+        icon="fa-plug"
+        iconVariant="purple"
+        size="lg"
+        footer={
+          <>
+            <Button
+              onClick={handleSaveIntegrations}
+              disabled={loading}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white h-11 rounded-xl font-black shadow-sm"
+            >
+              {loading ? <><i className="fas fa-spinner fa-spin ml-2"></i>שומר...</> : <><i className="fas fa-save ml-2"></i>שמור אינטגרציות</>}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={loading}
+              className="h-11 px-6 rounded-xl font-bold"
+              onClick={() => { setIntegrationsModalOpen(false); loadTasks(); }}
+            >
+              ביטול
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-6" dir="rtl">
           {/* Telegram Block */}
           <div className="bg-blue-50/50 border border-blue-100 p-4 rounded-2xl">
             <div className="flex items-center gap-2 mb-4">
@@ -1226,131 +1453,176 @@ export function AdminModals({
               </ol>
             </details>
           </div>
-
-          <Button onClick={async () => {
-            setLoading(true);
-            try {
-              const res = await fetch(`/api/${tenantId}`, {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: "SAVE_INTEGRATIONS", telegramBotToken, telegramChatId, whatsappInstance, whatsappToken })
-              });
-              const out = await res.json();
-              if(out.status === "success") {
-                toast("אינטגרציות נשמרו בהצלחה", "success");
-                setIntegrationsModalOpen(false);
-                loadTasks();
-              } else {
-                toast(out.message || "שגיאה בשמירת אינטגרציות", "error");
-              }
-            } catch(e) { toast("שגיאת רשת", "error"); }
-            setLoading(false);
-          }} disabled={loading} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-xl font-bold text-lg">שמור אינטגרציות</Button>
         </div>
       </Modal>
 
-      {/* Prompt Modal */}
-      <Modal isOpen={promptModalData.isOpen} onClose={() => setPromptModalData({...promptModalData, isOpen: false})} title="עריכה">
-        <div className="space-y-6 pt-4">
-          <p className="text-lg font-medium text-gray-800">{promptModalData.title}</p>
-          <Input 
+      {/* 8. Prompt Modal (Multi-line Textarea for Editing Task Notes) */}
+      <Modal
+        isOpen={promptModalData.isOpen}
+        onClose={() => setPromptModalData({...promptModalData, isOpen: false})}
+        title="עריכת הערות ופירוט התקלה"
+        subtitle="עדכן את ההערה המופיעה בכרטיס המשימה (Ctrl+Enter לשמירה מהירה)"
+        icon="fa-pen"
+        iconVariant="indigo"
+        size="md"
+        zIndexClass="z-[70]"
+        footer={
+          <>
+            <Button
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-sm"
+              onClick={() => {
+                promptModalData.onConfirm(promptModalData.value);
+                setPromptModalData({...promptModalData, isOpen: false});
+              }}
+            >
+              <i className="fas fa-save ml-2"></i>שמור שינויים
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11 px-6 rounded-xl font-bold"
+              onClick={() => setPromptModalData({...promptModalData, isOpen: false})}
+            >
+              ביטול
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3" dir="rtl">
+          <label className="block text-sm font-bold text-gray-700">{promptModalData.title}</label>
+          <textarea
             autoFocus
-            value={promptModalData.value} 
-            onChange={(e) => setPromptModalData({...promptModalData, value: e.target.value})} 
+            rows={4}
+            value={promptModalData.value}
+            onChange={(e) => setPromptModalData({...promptModalData, value: e.target.value})}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
                 promptModalData.onConfirm(promptModalData.value);
                 setPromptModalData({...promptModalData, isOpen: false});
               }
             }}
+            placeholder="הזן הערה או הנחיה מפורטת..."
+            className="w-full rounded-xl border border-gray-300 bg-white text-slate-800 p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none leading-relaxed"
           />
-          <div className="flex gap-4">
-            <Button className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800" onClick={() => setPromptModalData({...promptModalData, isOpen: false})}>ביטול</Button>
-            <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white" onClick={() => {
-              promptModalData.onConfirm(promptModalData.value);
-              setPromptModalData({...promptModalData, isOpen: false});
-            }}>שמור</Button>
-          </div>
         </div>
       </Modal>
 
-      {/* Confirm Modal */}
-      <Modal isOpen={confirmModalData.isOpen} onClose={() => setConfirmModalData({...confirmModalData, isOpen: false})} title="אישור פעולה">
-        <div className="space-y-6 pt-4">
-          <p className="text-lg text-center font-medium text-gray-800">{confirmModalData.title}</p>
-          <div className="flex gap-4">
-            <Button className="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-800" onClick={() => setConfirmModalData({...confirmModalData, isOpen: false})}>ביטול</Button>
-            <Button className="flex-1 bg-teal-600 hover:bg-teal-700 text-white" onClick={() => {
-              confirmModalData.onConfirm();
-              setConfirmModalData({...confirmModalData, isOpen: false});
-            }}>אישור</Button>
-          </div>
-        </div>
+      {/* 9. Confirm Modal */}
+      <Modal
+        isOpen={confirmModalData.isOpen}
+        onClose={() => setConfirmModalData({...confirmModalData, isOpen: false})}
+        title="אישור פעולה"
+        icon={confirmModalData.variant === "danger" ? "fa-trash-alt" : "fa-exclamation-triangle"}
+        iconVariant={confirmModalData.variant === "danger" ? "rose" : "indigo"}
+        size="sm"
+        zIndexClass="z-[70]"
+        footer={
+          <>
+            <Button
+              className={`flex-1 text-white font-black h-11 rounded-xl shadow-sm ${
+                confirmModalData.variant === "danger"
+                  ? "bg-rose-600 hover:bg-rose-700"
+                  : "bg-indigo-600 hover:bg-indigo-700"
+              }`}
+              onClick={() => {
+                confirmModalData.onConfirm();
+                setConfirmModalData({...confirmModalData, isOpen: false});
+              }}
+            >
+              {confirmModalData.confirmLabel || "אישור"}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-11 px-6 rounded-xl font-bold"
+              onClick={() => setConfirmModalData({...confirmModalData, isOpen: false})}
+            >
+              ביטול
+            </Button>
+          </>
+        }
+      >
+        <p className="text-base text-center font-bold text-slate-700 py-2 leading-relaxed">{confirmModalData.title}</p>
       </Modal>
 
-      {/* Reports Modal */}
-      <Modal isOpen={reportsModalOpen} onClose={() => setReportsModalOpen(false)} title="דוחות פחת / חריגים" className="max-w-6xl w-full">
-        <div className="flex flex-col md:min-w-[900px] h-[80vh] max-h-full">
-           <div className="flex flex-wrap items-end gap-6 mb-6">
+      {/* 10. Reports & Archive Modal */}
+      <Modal
+        isOpen={reportsModalOpen}
+        onClose={() => setReportsModalOpen(false)}
+        title="דוחות פחת, היסטוריה וארכיון"
+        subtitle="סינון נתונים לפי טווח תאריכים, הדפסה וייצוא לאקסל (CSV)"
+        icon="fa-chart-bar"
+        iconVariant="blue"
+        size="2xl"
+        footer={
+          <>
+            <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 px-6 rounded-xl shadow-sm" onClick={handlePrintReports}>
+              <i className="fas fa-print ml-2"></i>הדפסת דוח
+            </Button>
+            <div className="mr-auto text-sm font-bold text-slate-600">
+              סה&quot;כ משימות בדוח: <span className="text-indigo-700 font-black">{reportsData.length}</span>
+            </div>
+            <Button variant="outline" className="h-11 px-6 rounded-xl font-bold" onClick={() => setReportsModalOpen(false)}>
+              סגור
+            </Button>
+          </>
+        }
+      >
+        <div className="flex flex-col space-y-4">
+           <div className="flex flex-wrap items-end gap-4">
              <div className="flex-1 min-w-[200px]">
-               <label className="block text-sm text-gray-500 mb-2 font-bold">מתאריך</label>
+               <label className="block text-sm text-gray-600 mb-1.5 font-bold">מתאריך</label>
                <DatePicker value={reportsStart ? new Date(reportsStart) : undefined} onChange={d => setReportsStart(d ? format(d, "yyyy-MM-dd") : "")} />
              </div>
              <div className="flex-1 min-w-[200px]">
-               <label className="block text-sm text-gray-500 mb-2 font-bold">עד תאריך</label>
+               <label className="block text-sm text-gray-600 mb-1.5 font-bold">עד תאריך</label>
                <DatePicker value={reportsEnd ? new Date(reportsEnd) : undefined} onChange={d => setReportsEnd(d ? format(d, "yyyy-MM-dd") : "")} />
              </div>
-             <Button className="bg-indigo-600 text-white hover:bg-indigo-700 shadow px-8 h-12 text-lg font-bold" onClick={loadReports}>
+             <Button className="bg-indigo-600 text-white hover:bg-indigo-700 shadow px-8 h-12 text-base font-bold rounded-xl" onClick={loadReports}>
                {isReportsLoading ? "טוען..." : "חפש"}
              </Button>
            </div>
            
-           <div className="flex-grow overflow-auto border border-gray-200 rounded-xl mb-4 bg-white shadow-inner custom-scrollbar relative">
+           <div className="max-h-[42vh] overflow-auto border border-gray-200 rounded-2xl bg-white shadow-inner custom-scrollbar relative">
              <table className="w-full text-sm text-right border-collapse">
                <thead className="bg-gray-100 sticky top-0 z-10 shadow-sm">
                  <tr>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">תאריך</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">מחלקה</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">חדר</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">מערכת / תקלה</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">הערות</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">סטטוס</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">משויך ל</th>
-                   <th className="p-4 font-bold text-gray-700 border-b border-gray-200">מפקח</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">תאריך</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">מחלקה</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">חדר</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">מערכת / תקלה</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">הערות</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">סטטוס</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">משויך ל</th>
+                   <th className="p-3.5 font-bold text-gray-700 border-b border-gray-200">מפקח</th>
                  </tr>
                </thead>
                <tbody className="divide-y divide-gray-100">
                  {reportsData.length === 0 ? (
-                   <tr><td colSpan={8} className="p-12 text-center text-gray-500 text-lg font-bold bg-gray-50/50">אין נתונים לתאריכים אלו</td></tr>
+                   <tr><td colSpan={8} className="p-10 text-center text-gray-500 text-base font-bold bg-gray-50/50">אין נתונים לתאריכים אלו</td></tr>
                  ) : (
                    reportsData.map(t => (
                      <tr key={t.id} className="hover:bg-blue-50/30 transition-colors group">
-                       <td className="p-4 whitespace-nowrap text-gray-600">{t.dateStr}</td>
-                       <td className="p-4 font-medium text-gray-800">{t.department}</td>
-                       <td className="p-4 text-gray-700">{t.room}</td>
-                       <td className="p-4 font-bold text-indigo-700">{t.defect}</td>
-                       <td className="p-4 text-gray-600 max-w-xs truncate" title={t.comment}>{t.comment}</td>
-                       <td className="p-4 whitespace-nowrap">
-                         <span className={`px-3 py-1.5 rounded-full text-xs font-bold ${t.status === 'הושלם' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-orange-100 text-orange-800 border border-orange-200'}`}>
+                       <td className="p-3.5 whitespace-nowrap text-gray-600">{t.dateStr}</td>
+                       <td className="p-3.5 font-medium text-gray-800">{t.department}</td>
+                       <td className="p-3.5 text-gray-700">{t.room}</td>
+                       <td className="p-3.5 font-bold text-indigo-700">{t.defect}</td>
+                       <td className="p-3.5 text-gray-600 max-w-xs truncate" title={t.comment}>{t.comment}</td>
+                       <td className="p-3.5 whitespace-nowrap">
+                         <span className={`px-3 py-1 rounded-full text-xs font-bold ${t.status === 'הושלם' ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-orange-100 text-orange-800 border border-orange-200'}`}>
                            {t.status}
                          </span>
                        </td>
-                       <td className="p-4 whitespace-nowrap text-gray-700 font-medium">{t.worker}</td>
-                       <td className="p-4 text-gray-600">{t.inspector}</td>
+                       <td className="p-3.5 whitespace-nowrap text-gray-700 font-medium">{t.worker}</td>
+                       <td className="p-3.5 text-gray-600">{t.inspector}</td>
                      </tr>
                    ))
                  )}
                </tbody>
              </table>
            </div>
-           <div className="flex justify-between items-center bg-gray-50 p-3 rounded-xl border border-gray-200">
-             <div className="font-bold text-gray-700 text-lg">סה"כ משימות: {reportsData.length}</div>
-             <Button className="bg-gray-800 text-white hover:bg-gray-700 font-bold" onClick={handlePrintReports}>
-               <i className="fas fa-print ml-2"></i>הדפסת דוח
-             </Button>
-           </div>
 
             {/* Data Management Section (Export CSV & Cleanup) */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-gray-100 p-3.5 rounded-xl border border-gray-200 gap-3 mt-3 shrink-0" dir="rtl">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-slate-50 p-3.5 rounded-2xl border border-slate-200 gap-3" dir="rtl">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-indigo-700 shrink-0">
                   <i className="fas fa-database text-lg"></i>
@@ -1367,18 +1639,20 @@ export function AdminModals({
                 </Button>
                 <div className="flex items-center gap-2 bg-white border border-gray-300 rounded-lg px-2.5 py-1 h-10 shadow-xs">
                   <label className="text-xs font-bold text-gray-600 whitespace-nowrap">מחק סגורות:</label>
-                  <select id="cleanupDays" className="bg-transparent font-bold text-xs text-gray-700 outline-none cursor-pointer pr-1">
-                    <option value="90">מעל 3 חודשים</option>
-                    <option value="180">מעל חצי שנה</option>
-                    <option value="365">מעל שנה</option>
+                  <select
+                    value={cleanupDays}
+                    onChange={e => setCleanupDays(parseInt(e.target.value, 10) || 180)}
+                    className="bg-transparent font-bold text-xs text-gray-700 outline-none cursor-pointer pr-1"
+                  >
+                    <option value={90}>מעל 3 חודשים</option>
+                    <option value={180}>מעל חצי שנה</option>
+                    <option value={365}>מעל שנה</option>
                   </select>
                   <button 
                     type="button" 
                     className="bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold text-xs px-3 py-1 rounded transition-colors"
                     onClick={() => {
-                      const sel = document.getElementById('cleanupDays') as HTMLSelectElement | null;
-                      const val = sel ? sel.value : "180";
-                      if (handleCleanupTasks) handleCleanupTasks(parseInt(val));
+                      if (handleCleanupTasks) handleCleanupTasks(cleanupDays);
                     }}
                   >
                     <i className="fas fa-trash-alt ml-1"></i>נקה

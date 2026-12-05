@@ -115,7 +115,7 @@
                 </label>
             </div>
 
-            <button onclick="submitReport()" class="w-full mt-4 bg-indigo-600 text-white py-4 rounded-xl font-black text-lg shadow-lg hover:bg-indigo-700 active:scale-95 transition-all" data-i18n="submitBtn">
+            <button id="uiSubmitBtn" onclick="submitReport()" class="w-full mt-4 bg-indigo-600 text-white py-4 rounded-xl font-black text-lg shadow-lg hover:bg-indigo-700 active:scale-95 transition-all" data-i18n="submitBtn">
                 שלח דיווח
             </button>
         </div>
@@ -141,22 +141,69 @@
         let isRtl = true;
         let photoBase64 = "";
         let department = "Unknown";
+        let loadedTenantName = "";
+        const REPORT_DRAFT_KEY = `hcl_report_draft_${_tId}`;
         
         let recognition = null;
         let isDictating = false;
 
+        function saveReportDraft() {
+            try {
+                sessionStorage.setItem(REPORT_DRAFT_KEY, JSON.stringify({
+                    name: document.getElementById('nameInput')?.value || '',
+                    room: document.getElementById('roomInput')?.value || '',
+                    category: document.getElementById('categorySelect')?.value || '',
+                    otherCategory: document.getElementById('otherCategoryInput')?.value || '',
+                    desc: document.getElementById('descInput')?.value || ''
+                }));
+            } catch (e) {}
+        }
+
+        function clearReportDraft() {
+            try { sessionStorage.removeItem(REPORT_DRAFT_KEY); } catch (e) {}
+        }
+
           document.addEventListener("DOMContentLoaded", async () => {
+              // Get department from URL ?dept=Cardiology
+              const urlParams = new URLSearchParams(window.location.search);
+              department = urlParams.get('dept') || "כללי (General)";
+
+              // Bind draft listeners immediately so text typed on slow connections is never lost
+              ['nameInput', 'roomInput', 'otherCategoryInput', 'descInput'].forEach(id => {
+                  document.getElementById(id)?.addEventListener('input', saveReportDraft);
+              });
+              document.getElementById('categorySelect')?.addEventListener('change', saveReportDraft);
+              document.addEventListener('visibilitychange', () => {
+                  if (document.visibilityState === 'hidden') saveReportDraft();
+              });
+
+              // Restore draft if available
+              try {
+                  const savedDraft = sessionStorage.getItem(REPORT_DRAFT_KEY);
+                  if (savedDraft) {
+                      const d = JSON.parse(savedDraft);
+                      if (d.name) document.getElementById('nameInput').value = d.name;
+                      if (d.room) document.getElementById('roomInput').value = d.room;
+                      if (d.category) {
+                          document.getElementById('categorySelect').value = d.category;
+                          toggleOtherInput();
+                      }
+                      if (d.otherCategory) document.getElementById('otherCategoryInput').value = d.otherCategory;
+                      if (d.desc) document.getElementById('descInput').value = d.desc;
+                  }
+              } catch (e) {}
+
               // Check QR settings first
               if (_tId && API_URL) {
                   try {
                       const setRes = await fetch(`${API_URL}?action=getSettings`);
                       const setData = await setRes.json();
                       if (setData.tenantName) {
+                          loadedTenantName = setData.tenantName;
                           document.title = `${setData.tenantName} - ${dict[lang].pageTitle}`;
                           const deptEl = document.getElementById('deptDisplay');
                           if (deptEl) {
-                              const currentDept = new URLSearchParams(window.location.search).get('dept') || "כללי (General)";
-                              deptEl.innerText = `${setData.tenantName} | ${currentDept}`;
+                              deptEl.innerText = `${loadedTenantName} • ${department}`;
                           }
                       }
                       if (setData.qrSettings) {
@@ -188,10 +235,7 @@
                   } catch(e) { console.error('Failed to fetch settings', e); }
               }
 
-              // Get department from URL ?dept=Cardiology
-              const urlParams = new URLSearchParams(window.location.search);
-            department = urlParams.get('dept') || "כללי (General)";
-            document.getElementById('deptDisplay').innerText = department;
+            document.getElementById('deptDisplay').innerText = loadedTenantName ? `${loadedTenantName} • ${department}` : department;
 
             // Detect language (force Hebrew unless ru/en explicitly detected to avoid mistakes)
             const browserLang = (navigator.language || navigator.userLanguage).toLowerCase();
@@ -229,12 +273,15 @@
         }
 
         function resetForm() {
+            clearReportDraft();
             document.getElementById('roomInput').value = "";
             document.getElementById('descInput').value = "";
             photoBase64 = "";
             document.getElementById('photoIcon').className = "fas fa-camera text-2xl text-gray-400 mb-2";
             document.getElementById('photoText').innerText = dict[lang].photoAdd;
             document.getElementById('successScreen').classList.add('hidden');
+            const submitBtn = document.getElementById('uiSubmitBtn');
+            if (submitBtn) submitBtn.disabled = false;
             document.getElementById('categorySelect').value = "";
             document.getElementById('otherCategoryInput').value = "";
             document.getElementById('otherCategoryInput').classList.add('hidden');
@@ -401,6 +448,7 @@
                 clearTimeout(timeoutId);
                 if (!res.ok) throw new Error('Server error');
                 
+                clearReportDraft();
                 document.getElementById('loader').classList.add('hidden');
                 document.getElementById('successScreen').classList.remove('hidden');
                 

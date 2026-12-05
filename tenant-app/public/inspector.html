@@ -350,7 +350,37 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             if (isHebrew) { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'he'; document.getElementById('roomName').classList.replace('rounded-l-xl', 'rounded-r-xl'); document.getElementById('roomName').nextElementSibling.classList.replace('rounded-r-xl', 'rounded-l-xl'); }
-            applyTranslations(document); restoreSession(); fetchTenantInfo();
+            applyTranslations(document);
+            try {
+                const savedSetup = sessionStorage.getItem(`hcl_insp_setup_${_tId}`);
+                if (savedSetup) {
+                    const parsed = JSON.parse(savedSetup);
+                    const inspEl = document.getElementById('inspectorName');
+                    const deptEl = document.getElementById('department');
+                    if (inspEl && !inspEl.value && parsed.inspector) inspEl.value = parsed.inspector;
+                    if (deptEl && !deptEl.value && parsed.department) deptEl.value = parsed.department;
+                }
+            } catch (e) {}
+            const saveSetupDraft = () => {
+                try {
+                    sessionStorage.setItem(`hcl_insp_setup_${_tId}`, JSON.stringify({
+                        inspector: document.getElementById('inspectorName')?.value || '',
+                        department: document.getElementById('department')?.value || ''
+                    }));
+                } catch (e) {}
+            };
+            document.getElementById('inspectorName')?.addEventListener('input', saveSetupDraft);
+            document.getElementById('department')?.addEventListener('input', saveSetupDraft);
+            restoreSession();
+            fetchTenantInfo();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (!document.getElementById('customAlert').classList.contains('hidden')) closeAppAlert();
+                else if (!document.getElementById('customConfirm').classList.contains('hidden')) resolveConfirm(false);
+                else if (!document.getElementById('exitRoomConfirmModal').classList.contains('hidden')) closeExitModal();
+            }
         });
 
         function applyTranslations(container) {
@@ -358,26 +388,35 @@
             container.querySelectorAll('[data-i18n-ph]').forEach(el => el.placeholder = T[el.getAttribute('data-i18n-ph')]);
         }
 
-        setInterval(() => {
-            if(state.isRunning && state.currentRoom) {
-                document.querySelectorAll('.system-select, .custom-system-input').forEach(el => {
-                    if (el !== document.activeElement) el.setAttribute('value', el.value);
-                });
-                document.querySelectorAll('textarea.comment-text').forEach(el => {
-                    if (el !== document.activeElement) el.textContent = el.value;
-                });
-                document.querySelectorAll('select.system-select').forEach(el => {
-                    if (el !== document.activeElement) {
-                        Array.from(el.options).forEach(opt => { 
-                            if(opt.value === el.value) opt.setAttribute('selected', 'selected'); 
-                            else opt.removeAttribute('selected'); 
-                        });
-                    }
-                });
+        function flushInspectorDraft(includeActiveElement = false) {
+            if (!state.isRunning || !state.currentRoom) return;
+            document.querySelectorAll('.system-select, .custom-system-input').forEach(el => {
+                if (includeActiveElement || el !== document.activeElement) el.setAttribute('value', el.value);
+            });
+            document.querySelectorAll('textarea.comment-text').forEach(el => {
+                if (includeActiveElement || el !== document.activeElement) el.textContent = el.value;
+            });
+            document.querySelectorAll('select.system-select').forEach(el => {
+                if (includeActiveElement || el !== document.activeElement) {
+                    Array.from(el.options).forEach(opt => {
+                        if (opt.value === el.value) opt.setAttribute('selected', 'selected');
+                        else opt.removeAttribute('selected');
+                    });
+                }
+            });
+            try {
                 localStorage.setItem(`hcl_draft_room_${_tId}`, state.currentRoom);
                 localStorage.setItem(`hcl_draft_html_${_tId}`, document.getElementById('issuesList').innerHTML);
+            } catch (e) {}
+        }
+
+        setInterval(() => flushInspectorDraft(false), 2000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') {
+                flushInspectorDraft(true);
             }
-        }, 2000);
+        });
+        window.addEventListener('pagehide', () => flushInspectorDraft(true));
 
         function saveSession() { localStorage.setItem(`hcl_state_v2_${_tId}`, JSON.stringify(state)); }
         
@@ -405,7 +444,7 @@
             } 
         }
 
-        function clearSession() { state.isRunning = false; localStorage.removeItem(`hcl_state_v2_${_tId}`); localStorage.removeItem(`hcl_draft_room_${_tId}`); localStorage.removeItem(`hcl_draft_html_${_tId}`); location.reload(); }
+        function clearSession() { state.isRunning = false; localStorage.removeItem(`hcl_state_v2_${_tId}`); localStorage.removeItem(`hcl_draft_room_${_tId}`); localStorage.removeItem(`hcl_draft_html_${_tId}`); try { sessionStorage.removeItem(`hcl_insp_setup_${_tId}`); } catch (e) {} location.reload(); }
         async function confirmExit() { if(await appConfirm(isHebrew ? "לצאת מהבדיקה? הנתונים יאבדו." : "Выйти из инспекции? Данные удалятся.")) clearSession(); }
 
         async function startInspection() {

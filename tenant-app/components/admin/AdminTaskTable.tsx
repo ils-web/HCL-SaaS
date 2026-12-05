@@ -124,6 +124,13 @@ export function AdminTaskTable({
                   task.inspector?.includes("(QR)") ||
                   task.inspector?.includes("צוות")
                 )
+                let displayDept = task.dept
+                let displayRoom = task.room
+                if (task.dept === "QR" && task.room?.includes(" / ")) {
+                  const parts = task.room.split(" / ")
+                  displayDept = parts[0]
+                  displayRoom = parts.slice(1).join(" / ")
+                }
                 const rowClass = isCompleted 
                   ? "bg-green-50/50" 
                   : (isPrinted ? "bg-orange-50/30" : (isQr ? "bg-purple-50/80 border-r-4 border-r-purple-600 font-medium" : ""))
@@ -139,8 +146,8 @@ export function AdminTaskTable({
                       />
                     </td>
                     <td className="p-3 text-xs text-gray-500 whitespace-nowrap">{task.dateStr}</td>
-                    <td className="p-3 font-bold text-sm">{task.dept}</td>
-                    <td className="p-3 font-bold text-indigo-700 text-sm">{task.room}</td>
+                    <td className="p-3 font-bold text-sm">{displayDept}</td>
+                    <td className="p-3 font-bold text-indigo-700 text-sm">{displayRoom}</td>
                     <td className="p-3 font-bold text-sm text-gray-900">
                       {isQr && (
                         <span className="inline-flex items-center gap-1 bg-gradient-to-r from-purple-600 to-pink-600 text-white text-[11px] font-black px-2 py-0.5 rounded-md shadow-sm ml-2 animate-pulse">
@@ -149,7 +156,19 @@ export function AdminTaskTable({
                       )}
                       {task.defect}
                     </td>
-                    <td className="p-3 text-gray-500 text-sm max-w-[200px] truncate" title={task.comment || ''}>{task.comment || ''}</td>
+                    <td className="p-3 text-gray-600 text-sm max-w-[220px]">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate" title={task.comment || ''}>{task.comment || ''}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleEditDefect(task.id)}
+                          className="text-gray-400 hover:text-indigo-600 p-1 shrink-0 transition-colors"
+                          title="ערוך הערה"
+                        >
+                          <i className="fas fa-pen text-xs"></i>
+                        </button>
+                      </div>
+                    </td>
                     <td className="p-3">
                       {isCompleted ? (
                         <span className="text-green-700 font-bold text-xs bg-green-200 px-2 py-1 rounded"><i className="fas fa-check-double"></i> טיפול הושלם</span>
@@ -178,6 +197,14 @@ export function AdminTaskTable({
                             )}
                           </>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(task.id)}
+                          className="bg-red-50 text-red-600 border border-red-200 px-2 py-1 rounded-lg font-bold text-xs hover:bg-red-100 transition-colors"
+                          title="מחק משימה"
+                        >
+                          <i className="fas fa-trash-alt"></i>
+                        </button>
                       </div>
                     </td>
                   </tr>

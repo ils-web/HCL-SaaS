@@ -114,6 +114,7 @@ export function useAdminState() {
 
   const [workers, setWorkers] = React.useState<{id:string, name:string, teamId?:string, isQrDuty?:boolean}[]>([])
   const [categories, setCategories] = React.useState<any>(null)
+  const [departments, setDepartments] = React.useState<string[]>([])
   const [systemTeams, setSystemTeams] = React.useState<Record<string, string>>({})
   const [teams, setTeams] = React.useState<any[]>([])
   const [loadingLocal, setLoadingLocal] = React.useState(true)
@@ -133,8 +134,19 @@ export function useAdminState() {
   const [printCardsData, setPrintCardsData] = React.useState<any[] | null>(null);
 
   // Custom Modals
-  const [confirmModalData, setConfirmModalData] = React.useState<{isOpen: boolean, title: string, onConfirm: () => void}>({isOpen: false, title: "", onConfirm: () => {}});
-  const [promptModalData, setPromptModalData] = React.useState<{isOpen: boolean, title: string, value: string, onConfirm: (val: string) => void}>({isOpen: false, title: "", value: "", onConfirm: () => {}});
+  const [confirmModalData, setConfirmModalData] = React.useState<{
+    isOpen: boolean
+    title: string
+    variant?: "danger" | "warning" | "primary"
+    confirmLabel?: string
+    onConfirm: () => void
+  }>({ isOpen: false, title: "", variant: "primary", onConfirm: () => {} });
+  const [promptModalData, setPromptModalData] = React.useState<{
+    isOpen: boolean
+    title: string
+    value: string
+    onConfirm: (val: string) => void
+  }>({ isOpen: false, title: "", value: "", onConfirm: () => {} });
   const [reportsModalOpen, setReportsModalOpen] = React.useState(false);
   const [reportsStart, setReportsStart] = React.useState("");
   const [reportsEnd, setReportsEnd] = React.useState("");
@@ -148,13 +160,27 @@ export function useAdminState() {
   const reportsData = reportsSwrData?.tasks || [];
   const setReportsData = (d: any) => {};
 
-  const confirmAction = (title: string, onConfirm: () => void) => {
-    setConfirmModalData({ isOpen: true, title, onConfirm });
-  };
+  const confirmAction = React.useCallback((
+    title: string,
+    onConfirm: () => void,
+    options?: { variant?: "danger" | "warning" | "primary"; confirmLabel?: string }
+  ) => {
+    setConfirmModalData({
+      isOpen: true,
+      title,
+      variant: options?.variant || "primary",
+      confirmLabel: options?.confirmLabel,
+      onConfirm
+    });
+  }, []);
 
-  const promptAction = (title: string, onConfirm: (val: string) => void) => {
-    setPromptModalData({ isOpen: true, title, value: "", onConfirm });
-  };
+  const promptAction = React.useCallback((
+    title: string,
+    onConfirm: (val: string) => void,
+    initialValue = ""
+  ) => {
+    setPromptModalData({ isOpen: true, title, value: initialValue, onConfirm });
+  }, []);
 
   const loadReports = async () => {
     if (!reportsStart || !reportsEnd) return toast("יש לבחור תאריכים", "error");
@@ -170,8 +196,8 @@ export function useAdminState() {
   };
 
   const handleManagerReportPrint = () => {
-    const selDate = filterDate || 'כל התאריכים';
-    const selDept = filterDept || 'כל המחלקות';
+    const selDate = filterDate ? format(filterDate, "dd/MM/yyyy") : 'כל התאריכים';
+    const selDept = filterDept === 'ALL' || !filterDept ? 'כל המחלקות' : filterDept;
     setPrintDocumentData({ title: `דוח מנהל - ${selDept} (${selDate})`, data: filtered, type: 'manager' });
     setTimeout(() => {
       window.print();
@@ -200,6 +226,24 @@ export function useAdminState() {
   const [telegramChatId, setTelegramChatId] = React.useState("")
   const [whatsappInstance, setWhatsappInstance] = React.useState("")
   const [whatsappToken, setWhatsappToken] = React.useState("")
+
+  // Track if any operational modal is open so window-switch / focus never overwrites unsaved inputs
+  const isAnyModalOpenRef = React.useRef(false)
+  isAnyModalOpenRef.current = Boolean(
+    printModalOpen ||
+    workerQrModalOpen ||
+    qrModalOpen ||
+    workersModalOpen ||
+    teamsModalOpen ||
+    configModalOpen ||
+    integrationsModalOpen ||
+    reportsModalOpen ||
+    subscriptionModalOpen ||
+    createTaskModalOpen ||
+    reworkModalTask ||
+    promptModalData.isOpen ||
+    confirmModalData.isOpen
+  )
   
   // Filters
   const [currentTab, setCurrentTab] = React.useState("ALL")
@@ -314,6 +358,7 @@ export function useAdminState() {
         setWorkers(settingsData.workers)
       }
       if (settingsData.categories) setCategories(settingsData.categories)
+      if (settingsData.departments) setDepartments(settingsData.departments)
       if (settingsData.systemTeams) setSystemTeams(settingsData.systemTeams)
       if (settingsData.teamsData) setTeams(settingsData.teamsData)
       if (settingsData.tenantName) setTenantName(settingsData.tenantName)
@@ -324,14 +369,13 @@ export function useAdminState() {
       if (settingsData.subscriptionEndsAt !== undefined) setSubscriptionEndsAt(settingsData.subscriptionEndsAt)
       if (settingsData.plans) setPlans(settingsData.plans)
       
-      if (settingsData.telegramBotToken) setTelegramBotToken(settingsData.telegramBotToken)
-      if (settingsData.telegramChatId) setTelegramChatId(settingsData.telegramChatId)
-      if (settingsData.whatsappInstance) setWhatsappInstance(settingsData.whatsappInstance)
-      if (settingsData.whatsappToken) setWhatsappToken(settingsData.whatsappToken)
+      if (settingsData.telegramBotToken !== undefined) setTelegramBotToken(settingsData.telegramBotToken)
+      if (settingsData.telegramChatId !== undefined) setTelegramChatId(settingsData.telegramChatId)
+      if (settingsData.whatsappInstance !== undefined) setWhatsappInstance(settingsData.whatsappInstance)
+      if (settingsData.whatsappToken !== undefined) setWhatsappToken(settingsData.whatsappToken)
       if (settingsData.qrSettings) setQrSettings(settingsData.qrSettings)
       
-      // We no longer auto-select from settings categories. 
-      // The worker QR modal will use active tasks to find existing departments.
+      // Departments are populated from both DB departments and active tasks.
     } catch (e) {
       console.error(e)
       toast("שגיאת תקשורת", "error")
@@ -348,12 +392,17 @@ export function useAdminState() {
     const handleResume = () => {
       if (document.visibilityState === 'visible') {
         mutateTasks()
-        loadTasks()
+        // Never overwrite unsaved form inputs if any modal is open
+        if (!isAnyModalOpenRef.current) {
+          loadTasks()
+        }
       }
     }
     const handleOnline = () => {
       mutateTasks()
-      loadTasks()
+      if (!isAnyModalOpenRef.current) {
+        loadTasks()
+      }
     }
     window.addEventListener('visibilitychange', handleResume)
     window.addEventListener('online', handleOnline)
@@ -363,76 +412,86 @@ export function useAdminState() {
     }
   }, [loadTasks, mutateTasks])
 
-  const activeTabs = Array.from(new Set([
+  const activeTabs = React.useMemo(() => Array.from(new Set([
     ...teams.map((t: any) => t.name),
     ...tasks.map(t => t.sheet)
-  ].filter(Boolean)))
-  
-  if (currentTab !== "ALL" && !activeTabs.includes(currentTab) && activeTabs.length > 0) {
-    setCurrentTab("ALL")
-  }
+  ].filter(Boolean))), [teams, tasks])
 
-  const activeDepts = Array.from(new Set(tasks.map(t => t.dept).filter(Boolean)))
+  React.useEffect(() => {
+    if (currentTab !== "ALL" && !activeTabs.includes(currentTab) && activeTabs.length > 0) {
+      setCurrentTab("ALL")
+    }
+  }, [currentTab, activeTabs])
+
+  const activeDepts = React.useMemo(() => Array.from(new Set([
+    ...departments,
+    ...tasks.map(t => t.dept)
+  ].filter(d => d && d !== 'QR'))), [departments, tasks])
 
   // Compute task dates for calendar dots
-  const taskDates = new Set<string>()
-  tasks.forEach(t => {
-    if (t.dateStr && t.dateStr.includes("/")) {
-      const p = t.dateStr.split(" ")[0].split("/")
-      if (p.length >= 3) {
-        taskDates.add(`${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`)
+  const taskDates = React.useMemo(() => {
+    const set = new Set<string>()
+    tasks.forEach(t => {
+      if (t.dateStr && t.dateStr.includes("/")) {
+        const p = t.dateStr.split(" ")[0].split("/")
+        if (p.length >= 3) {
+          set.add(`${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`)
+        }
       }
-    }
-  })
-
-  let filtered = tasks.filter(t => t.status !== "סגור")
-  if (currentTab !== "ALL") {
-    filtered = filtered.filter(t => currentTab === "QR" ? (t.sheet === "QR" || t.isQr) : t.sheet === currentTab)
-  }
-  if (filterDept !== "ALL") {
-    filtered = filtered.filter(t => t.dept === filterDept)
-  }
-  if (filterDate) {
-    const filterIso = format(filterDate, "yyyy-MM-dd")
-    filtered = filtered.filter(t => {
-      if (!t.dateStr || !t.dateStr.includes("/")) return false
-      const p = t.dateStr.split(" ")[0].split("/")
-      if (p.length < 3) return false
-      const taskIso = `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`
-      return taskIso === filterIso
     })
-  }
-  if (searchQuery) {
-    const sq = searchQuery.toLowerCase()
-    filtered = filtered.filter(t => 
-      (t.room && t.room.toLowerCase().includes(sq)) || 
-      (t.defect && t.defect.toLowerCase().includes(sq)) || 
-      (t.comment && t.comment.toLowerCase().includes(sq)) ||
-      (t.dept && t.dept.toLowerCase().includes(sq)) ||
-      (t.worker && t.worker.toLowerCase().includes(sq))
-    )
-  }
+    return set
+  }, [tasks])
 
-  // Sort: QR tasks ALWAYS at the top!
-  filtered.sort((a, b) => {
-    const aIsQr = (a.isQr || a.sheet === "QR" || a.dept === "QR" || a.defect.includes("דיווח") || a.defect.includes("תקלה חדשה") || a.inspector.includes("(QR)") || a.inspector.includes("צוות")) ? 1 : 0;
-    const bIsQr = (b.isQr || b.sheet === "QR" || b.dept === "QR" || b.defect.includes("דיווח") || b.defect.includes("תקלה חדשה") || b.inspector.includes("(QR)") || b.inspector.includes("צוות")) ? 1 : 0;
-    
-    // 1. QR tasks ALWAYS first
-    if (bIsQr !== aIsQr) {
-      return bIsQr - aIsQr;
+  const filtered = React.useMemo(() => {
+    let list = tasks.filter(t => t.status !== "סגור")
+    if (currentTab !== "ALL") {
+      list = list.filter(t => currentTab === "QR" ? (t.sheet === "QR" || t.isQr) : t.sheet === currentTab)
     }
-    
-    // 2. Uncompleted before completed
-    const aDone = (a.status === "הושלם" || a.status === "סגור") ? 1 : 0;
-    const bDone = (b.status === "הושלם" || b.status === "סגור") ? 1 : 0;
-    if (aDone !== bDone) {
-      return aDone - bDone;
+    if (filterDept !== "ALL") {
+      list = list.filter(t => t.dept === filterDept)
     }
-    
-    // 3. Newest first (descending timestamp)
-    return (b.timestamp || 0) - (a.timestamp || 0);
-  });
+    if (filterDate) {
+      const filterIso = format(filterDate, "yyyy-MM-dd")
+      list = list.filter(t => {
+        if (!t.dateStr || !t.dateStr.includes("/")) return false
+        const p = t.dateStr.split(" ")[0].split("/")
+        if (p.length < 3) return false
+        const taskIso = `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`
+        return taskIso === filterIso
+      })
+    }
+    if (searchQuery) {
+      const sq = searchQuery.toLowerCase()
+      list = list.filter(t => 
+        (t.room && t.room.toLowerCase().includes(sq)) || 
+        (t.defect && t.defect.toLowerCase().includes(sq)) || 
+        (t.comment && t.comment.toLowerCase().includes(sq)) ||
+        (t.dept && t.dept.toLowerCase().includes(sq)) ||
+        (t.worker && t.worker.toLowerCase().includes(sq))
+      )
+    }
+
+    // Sort: QR tasks ALWAYS at the top!
+    return [...list].sort((a, b) => {
+      const aIsQr = (a.isQr || a.sheet === "QR" || a.dept === "QR" || a.defect.includes("דיווח") || a.defect.includes("תקלה חדשה") || a.inspector.includes("(QR)") || a.inspector.includes("צוות")) ? 1 : 0;
+      const bIsQr = (b.isQr || b.sheet === "QR" || b.dept === "QR" || b.defect.includes("דיווח") || b.defect.includes("תקלה חדשה") || b.inspector.includes("(QR)") || b.inspector.includes("צוות")) ? 1 : 0;
+      
+      // 1. QR tasks ALWAYS first
+      if (bIsQr !== aIsQr) {
+        return bIsQr - aIsQr;
+      }
+      
+      // 2. Uncompleted before completed
+      const aDone = (a.status === "הושלם" || a.status === "סגור") ? 1 : 0;
+      const bDone = (b.status === "הושלם" || b.status === "סגור") ? 1 : 0;
+      if (aDone !== bDone) {
+        return aDone - bDone;
+      }
+      
+      // 3. Newest first (descending timestamp)
+      return (b.timestamp || 0) - (a.timestamp || 0);
+    })
+  }, [tasks, currentTab, filterDept, filterDate, searchQuery])
 
   // Handlers
   const handleToggleCheck = (id: string) => {
@@ -471,7 +530,7 @@ export function useAdminState() {
     } else if (actionType === "MOVE_TASK") {
        setTasks((prev: Task[]) => prev.map((t:any) => t.id === id ? { ...t, sheet: bodyData.teamName, team: bodyData.teamName } : t));
     } else if (actionType === "EDIT_DEFECT") {
-       setTasks((prev: Task[]) => prev.map((t:any) => t.id === id ? { ...t, defect: bodyData.newDefect } : t));
+       setTasks((prev: Task[]) => prev.map((t:any) => t.id === id ? { ...t, comment: bodyData.newDefect, notes: bodyData.newDefect } : t));
     }
 
     try {
@@ -502,17 +561,26 @@ export function useAdminState() {
   }
 
   const handleEditDefect = async (id: string) => {
-    promptAction("ערוך בעיה (תיאור התקלה):", async (newVal) => {
-      if (newVal !== null && newVal.trim() !== "") {
-        await handleAction(id, "EDIT_DEFECT", { newDefect: newVal.trim() })
-      }
-    });
+    const target = tasks.find(t => t.id === id);
+    promptAction(
+      "ערוך הערה ופירוט התקלה:",
+      async (newVal) => {
+        if (newVal !== null) {
+          await handleAction(id, "EDIT_DEFECT", { newDefect: newVal.trim() })
+        }
+      },
+      target?.comment || ""
+    );
   }
     const handleApprove = (id: string) => handleAction(id, "CLOSE_TASK", { id })
     const handleDelete = (id: string) => {
-      confirmAction("האם אתה בטוח שברצונך למחוק משימה זו?", () => {
-        handleAction(id, "DELETE_TASK", { taskId: id });
-      });
+      confirmAction(
+        "האם אתה בטוח שברצונך למחוק משימה זו לצמיתות?",
+        () => {
+          handleAction(id, "DELETE_TASK", { taskId: id });
+        },
+        { variant: "danger", confirmLabel: "מחק משימה" }
+      );
     }
     const handleReturnToOpen = (id: string) => {
       const targetTask = tasks.find(t => t.id === id)
@@ -788,28 +856,32 @@ export function useAdminState() {
   };
 
   const handleCleanupTasks = async (days: number) => {
-    confirmAction(`האם אתה בטוח שברצונך למחוק משימות סגורות הישנות מ-${days} ימים? פעולה זו אינה ניתנת לביטול!`, async () => {
-      try {
-        const tId = tenantId || localStorage.getItem("hcl_tenantId") || new URLSearchParams(window.location.search).get("tenantId");
-        if (!tId) return;
-        
-        const res = await fetch(`/api/${tId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "CLEANUP_TASKS", days })
-        });
-        const data = await res.json();
-        if (data.status === 'success') {
-          toast(`נמחקו ${data.deletedCount} משימות ישנות`, "success");
-          loadTasks();
-        } else {
-          toast("שגיאה במחיקת משימות", "error");
+    confirmAction(
+      `האם אתה בטוח שברצונך למחוק משימות סגורות הישנות מ-${days} ימים? פעולה זו אינה ניתנת לביטול!`,
+      async () => {
+        try {
+          const tId = tenantId || localStorage.getItem("hcl_tenantId") || new URLSearchParams(window.location.search).get("tenantId");
+          if (!tId) return;
+          
+          const res = await fetch(`/api/${tId}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "CLEANUP_TASKS", days })
+          });
+          const data = await res.json();
+          if (data.status === 'success') {
+            toast(`נמחקו ${data.deletedCount} משימות ישנות`, "success");
+            loadTasks();
+          } else {
+            toast("שגיאה במחיקת משימות", "error");
+          }
+        } catch (err) {
+          console.error(err);
+          toast("שגיאה בשרת", "error");
         }
-      } catch (err) {
-        console.error(err);
-        toast("שגיאה בשרת", "error");
-      }
-    });
+      },
+      { variant: "danger", confirmLabel: "מחק לצמיתות" }
+    );
   };
 
   return {

@@ -369,13 +369,14 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
 
   if (action === 'getSettings') {
     const isAdminCaller = await verifyAdminAuth(request, tenantId);
-    const [workersDb, teamsDb, areas] = await Promise.all([
+    const [workersDb, teamsDb, areas, departmentsDb] = await Promise.all([
       prisma.user.findMany({ where: { tenantId, role: 'WORKER' } }),
       prisma.team.findMany({ where: { tenantId }, orderBy: { createdAt: 'asc' } }),
       prisma.area.findMany({
         where: { tenantId },
         include: { systems: { include: { autoAssignTeam: true } } }
-      })
+      }),
+      prisma.department.findMany({ where: { tenantId }, orderBy: { createdAt: 'asc' } })
     ]);
 
     const normalizedQr = getNormalizedQrSettings(tenant);
@@ -389,6 +390,9 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
     }));
     const teams = teamsDb.map(t => t.name);
     const teamsData = teamsDb.map(t => ({ id: t.id, name: t.name }));
+    const departments = Array.from(
+      new Set(departmentsDb.map(d => d.name).filter(n => n && n !== 'QR'))
+    );
     
     const categories: Record<string, string[]> = {};
     const systemTeams: Record<string, string> = {};
@@ -408,6 +412,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
         tenantName: tenant.name,
         tenantStatus: tenant.status,
         categories,
+        departments,
         teams,
         teamsData,
         systemTeams,
@@ -437,7 +442,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
     }
 
     return NextResponse.json({ 
-      workers, categories, teams, teamsData, systemTeams,
+      workers, categories, departments, teams, teamsData, systemTeams,
       qrSettings: normalizedQr,
       maxInspectors: tenant.status === 'FREE' ? 999 : (tenant.maxInspectors || 1),
       tenantName: tenant.name, 

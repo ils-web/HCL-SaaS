@@ -47,26 +47,102 @@ export function AdminTaskWorkflowModals({
   const [isPhotoUploading, setIsPhotoUploading] = React.useState(false)
   const [isSubmittingCreate, setIsSubmittingCreate] = React.useState(false)
 
-  // Reset form when opening Create Task Modal
+  const wasCreateOpenRef = React.useRef(false)
+  const createDraftKey = `hcl_draft_create_task_${tenantId || "default"}`
+
+  const clearCreateDraft = React.useCallback(() => {
+    try {
+      sessionStorage.removeItem(createDraftKey)
+    } catch (_) {}
+  }, [createDraftKey])
+
+  // Initialize Create Task form ONLY on rising edge (closed -> open); NEVER reset on background SWR poll!
   React.useEffect(() => {
-    if (createTaskModalOpen) {
-      if (activeDepts.length > 0) {
-        setDeptMode("select")
-        setSelectedDept(activeDepts[0])
-      } else {
-        setDeptMode("custom")
-        setSelectedDept("")
+    const wasOpen = wasCreateOpenRef.current
+    wasCreateOpenRef.current = createTaskModalOpen
+    if (createTaskModalOpen && !wasOpen) {
+      let restored = false
+      try {
+        const rawDraft = sessionStorage.getItem(createDraftKey)
+        if (rawDraft) {
+          const d = JSON.parse(rawDraft)
+          if (d && typeof d === "object") {
+            setDeptMode(d.deptMode === "custom" ? "custom" : (activeDepts.length > 0 ? "select" : "custom"))
+            setSelectedDept(d.selectedDept || (activeDepts[0] || ""))
+            setCustomDept(d.customDept || "")
+            setRoom(d.room || "")
+            setTeamName(d.teamName || (teams[0]?.name || ""))
+            setActionType(d.actionType === 1 ? 1 : 2)
+            setDefect(d.defect || "")
+            setComment(d.comment || "")
+            setAssignedWorker(d.assignedWorker || "")
+            restored = true
+          }
+        }
+      } catch (_) {}
+
+      if (!restored) {
+        if (activeDepts.length > 0) {
+          setDeptMode("select")
+          setSelectedDept(activeDepts[0])
+        } else {
+          setDeptMode("custom")
+          setSelectedDept("")
+        }
+        setCustomDept("")
+        setRoom("")
+        setTeamName(teams.length > 0 ? teams[0].name : "")
+        setActionType(2)
+        setDefect("")
+        setComment("")
+        setAssignedWorker("")
       }
-      setCustomDept("")
-      setRoom("")
-      setTeamName(teams.length > 0 ? teams[0].name : "")
-      setActionType(2)
-      setDefect("")
-      setComment("")
-      setAssignedWorker("")
       setPhotoData(null)
     }
-  }, [createTaskModalOpen, activeDepts, teams])
+  }, [createTaskModalOpen, activeDepts, teams, createDraftKey])
+
+  // Continuously save Create Task draft to sessionStorage while modal is open
+  React.useEffect(() => {
+    if (!createTaskModalOpen) return
+    try {
+      sessionStorage.setItem(
+        createDraftKey,
+        JSON.stringify({
+          deptMode,
+          selectedDept,
+          customDept,
+          room,
+          teamName,
+          actionType,
+          defect,
+          comment,
+          assignedWorker,
+        })
+      )
+    } catch (_) {}
+  }, [
+    createTaskModalOpen,
+    createDraftKey,
+    deptMode,
+    selectedDept,
+    customDept,
+    room,
+    teamName,
+    actionType,
+    defect,
+    comment,
+    assignedWorker,
+  ])
+
+  const handleCancelCreate = () => {
+    clearCreateDraft()
+    setRoom("")
+    setDefect("")
+    setComment("")
+    setCustomDept("")
+    setPhotoData(null)
+    setCreateTaskModalOpen(false)
+  }
 
   // Auto-select worker's team if worker is chosen
   const handleWorkerChange = (wName: string) => {
@@ -145,6 +221,7 @@ export function AdminTaskWorkflowModals({
             : "המשימה נוצרה בהצלחה ונוספה לרשימה!",
           "success"
         )
+        clearCreateDraft()
         setCreateTaskModalOpen(false)
         onSuccess()
       } else {
@@ -162,19 +239,59 @@ export function AdminTaskWorkflowModals({
   const [reworkTarget, setReworkTarget] = React.useState<string>("") // worker name or "__OPEN__"
   const [reworkComment, setReworkComment] = React.useState<string>("")
   const [isSubmittingRework, setIsSubmittingRework] = React.useState(false)
+  const prevReworkIdRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
-    if (reworkModalTask) {
-      if (reworkModalTask.worker) {
-        setReworkTarget(reworkModalTask.worker)
-      } else if (workers.length > 0) {
-        setReworkTarget(workers[0].name)
-      } else {
-        setReworkTarget("__OPEN__")
+    const nextId = reworkModalTask?.id || null
+    if (reworkModalTask && prevReworkIdRef.current !== nextId) {
+      prevReworkIdRef.current = nextId
+      let restored = false
+      try {
+        const rawDraft = sessionStorage.getItem(`hcl_draft_rework_${reworkModalTask.id}`)
+        if (rawDraft) {
+          const d = JSON.parse(rawDraft)
+          if (d && typeof d === "object") {
+            setReworkTarget(d.reworkTarget || (reworkModalTask.worker || workers[0]?.name || "__OPEN__"))
+            setReworkComment(d.reworkComment || "")
+            restored = true
+          }
+        }
+      } catch (_) {}
+
+      if (!restored) {
+        if (reworkModalTask.worker) {
+          setReworkTarget(reworkModalTask.worker)
+        } else if (workers.length > 0) {
+          setReworkTarget(workers[0].name)
+        } else {
+          setReworkTarget("__OPEN__")
+        }
+        setReworkComment("")
       }
-      setReworkComment("")
+    } else if (!reworkModalTask) {
+      prevReworkIdRef.current = null
     }
   }, [reworkModalTask, workers])
+
+  // Continuously save Rework draft while open
+  React.useEffect(() => {
+    if (!reworkModalTask) return
+    try {
+      sessionStorage.setItem(
+        `hcl_draft_rework_${reworkModalTask.id}`,
+        JSON.stringify({ reworkTarget, reworkComment })
+      )
+    } catch (_) {}
+  }, [reworkModalTask, reworkTarget, reworkComment])
+
+  const handleCancelRework = () => {
+    if (reworkModalTask) {
+      try {
+        sessionStorage.removeItem(`hcl_draft_rework_${reworkModalTask.id}`)
+      } catch (_) {}
+    }
+    setReworkModalTask(null)
+  }
 
   const quickReworkReasons = [
     "לא בוצע במלואו — נדרשת השלמה",
@@ -207,6 +324,9 @@ export function AdminTaskWorkflowModals({
             : `המשימה נשלחה לתיקון חוזר אצל ${reworkTarget} ב-WorkerApp!`,
           "success"
         )
+        try {
+          sessionStorage.removeItem(`hcl_draft_rework_${reworkModalTask.id}`)
+        } catch (_) {}
         setReworkModalTask(null)
         onSuccess()
       } else {
@@ -239,8 +359,37 @@ export function AdminTaskWorkflowModals({
       {/* 1. Create New Task Modal */}
       <Modal
         isOpen={createTaskModalOpen}
-        onClose={() => setCreateTaskModalOpen(false)}
-        title="➕ יצירת משימה חדשה ושליחה לעובד"
+        onClose={() => !isSubmittingCreate && setCreateTaskModalOpen(false)}
+        title="יצירת משימה חדשה ושליחה לעובד"
+        subtitle="הזן פרטי תקלה ושלח ישירות לאפליקציית העובד או לרשימה הפתוחה"
+        icon="fa-plus-circle"
+        iconVariant="emerald"
+        size="lg"
+        footer={
+          <>
+            <Button
+              onClick={handleCreateSubmit}
+              disabled={isSubmittingCreate || isPhotoUploading}
+              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-md"
+            >
+              {isSubmittingCreate ? (
+                <><i className="fas fa-spinner fa-spin ml-2"></i> שומר...</>
+              ) : assignedWorker ? (
+                <><i className="fas fa-paper-plane ml-2"></i> צור משימה ושלח ל-{assignedWorker}</>
+              ) : (
+                <><i className="fas fa-plus-circle ml-2"></i> צור משימה חדשה</>
+              )}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={isSubmittingCreate}
+              onClick={handleCancelCreate}
+              className="h-11 px-6 rounded-xl font-bold"
+            >
+              ביטול
+            </Button>
+          </>
+        }
       >
         <div className="space-y-4 text-right" dir="rtl">
           {/* Department & Room Row */}
@@ -359,7 +508,7 @@ export function AdminTaskWorkflowModals({
               placeholder="כתוב כאן כל הערה או הנחיה חשובה למבצע (אפשר בעברית או ברוסית)..."
               value={comment}
               onChange={e => setComment(e.target.value)}
-              className="w-full rounded-xl border border-gray-300 p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full rounded-xl border border-gray-300 bg-white text-slate-800 p-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
             />
           </div>
 
@@ -400,38 +549,45 @@ export function AdminTaskWorkflowModals({
               ))}
             </Select>
           </div>
-
-          {/* Submit Buttons */}
-          <div className="flex gap-2 pt-2">
-            <Button
-              onClick={handleCreateSubmit}
-              disabled={isSubmittingCreate || isPhotoUploading}
-              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-md"
-            >
-              {isSubmittingCreate ? (
-                <><i className="fas fa-spinner fa-spin ml-2"></i> שומר...</>
-              ) : assignedWorker ? (
-                <><i className="fas fa-paper-plane ml-2"></i> צור משימה ושלח ל-{assignedWorker}</>
-              ) : (
-                <><i className="fas fa-plus-circle ml-2"></i> צור משימה חדשה</>
-              )}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setCreateTaskModalOpen(false)}
-              className="h-11 px-5 rounded-xl font-bold"
-            >
-              ביטול
-            </Button>
-          </div>
         </div>
       </Modal>
 
       {/* 2. Return Task for Rework Modal */}
       <Modal
         isOpen={Boolean(reworkModalTask)}
-        onClose={() => setReworkModalTask(null)}
-        title="🔄 החזרת משימה לתיקון חוזר / השלמה"
+        onClose={() => !isSubmittingRework && setReworkModalTask(null)}
+        title="החזרת משימה לתיקון חוזר / השלמה"
+        subtitle="החזרת המשימה לעובד המבצע, לעובד אחר או לרשימה הפתוחה"
+        icon="fa-undo-alt"
+        iconVariant="amber"
+        size="lg"
+        footer={
+          reworkModalTask ? (
+            <>
+              <Button
+                onClick={handleReworkSubmit}
+                disabled={isSubmittingRework}
+                className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-black h-11 rounded-xl shadow-md"
+              >
+                {isSubmittingRework ? (
+                  <><i className="fas fa-spinner fa-spin ml-2"></i> שולח...</>
+                ) : reworkTarget === "__OPEN__" ? (
+                  <><i className="fas fa-undo ml-2"></i> החזר לרשימה הפתוחה</>
+                ) : (
+                  <><i className="fas fa-paper-plane ml-2"></i> החזר לתיקון אצל {reworkTarget}</>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={isSubmittingRework}
+                onClick={handleCancelRework}
+                className="h-11 px-6 rounded-xl font-bold"
+              >
+                ביטול
+              </Button>
+            </>
+          ) : undefined
+        }
       >
         {reworkModalTask && (
           <div className="space-y-4 text-right" dir="rtl">
@@ -500,32 +656,8 @@ export function AdminTaskWorkflowModals({
                 placeholder="כתוב מה לא בוצע כראוי או מה העובד צריך לתקן/להשלים..."
                 value={reworkComment}
                 onChange={e => setReworkComment(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-3 text-sm font-medium focus:ring-2 focus:ring-orange-500 outline-none"
+                className="w-full rounded-xl border border-gray-300 bg-white text-slate-800 p-3 text-sm font-medium focus:ring-2 focus:ring-orange-500 outline-none"
               />
-            </div>
-
-            {/* Submit & Cancel */}
-            <div className="flex gap-2 pt-2">
-              <Button
-                onClick={handleReworkSubmit}
-                disabled={isSubmittingRework}
-                className="flex-1 bg-orange-600 hover:bg-orange-700 text-white font-black h-11 rounded-xl shadow-md"
-              >
-                {isSubmittingRework ? (
-                  <><i className="fas fa-spinner fa-spin ml-2"></i> שולח...</>
-                ) : reworkTarget === "__OPEN__" ? (
-                  <><i className="fas fa-undo ml-2"></i> החזר לרשימה הפתוחה</>
-                ) : (
-                  <><i className="fas fa-paper-plane ml-2"></i> החזר לתיקון אצל {reworkTarget}</>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => setReworkModalTask(null)}
-                className="h-11 px-5 rounded-xl font-bold"
-              >
-                ביטול
-              </Button>
             </div>
           </div>
         )}

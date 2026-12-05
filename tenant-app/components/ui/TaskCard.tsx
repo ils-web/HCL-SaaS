@@ -3,6 +3,8 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Checkbox } from "./Checkbox"
+import { Modal } from "./Modal"
+import { Button } from "./Button"
 
 export interface Task {
   id: string
@@ -125,6 +127,7 @@ export function TaskCard({
 
   const [imgBroken, setImgBroken] = React.useState(false)
   const [afterImgBroken, setAfterImgBroken] = React.useState(false)
+  const [lightboxPhoto, setLightboxPhoto] = React.useState<{ url: string; label: string } | null>(null)
 
   React.useEffect(() => {
     setImgBroken(false)
@@ -135,6 +138,7 @@ export function TaskCard({
   const showAfterPhoto = Boolean(rawAfterImg && !afterImgBroken && !(isOver15Days && rawAfterImg.includes("ibb.co")))
 
   return (
+    <>
     <div
       className={cn(
         "bg-white p-5 rounded-2xl shadow-sm border flex flex-col md:flex-row gap-5 relative transition-all duration-200 hover:shadow-md",
@@ -162,25 +166,31 @@ export function TaskCard({
           <>
             <img
               src={rawImg}
-              className="w-full h-full object-cover rounded-xl border bg-white"
+              onClick={() => setLightboxPhoto({ url: rawImg, label: `${displayDept} | חדר ${displayRoom} — תמונת תקלה` })}
+              className="w-full h-full object-cover rounded-xl border bg-white cursor-zoom-in hover:opacity-95 transition-opacity"
               onLoad={(e) => {
                 const el = e.currentTarget
-                // ImgBB returns a 180x180 placeholder image when an image is deleted/expired
-                if (rawImg.includes("ibb.co") && el.naturalWidth === 180 && el.naturalHeight === 180) {
+                // ImgBB returns a small placeholder image when an image is deleted/expired
+                if (rawImg.includes("ibb.co") && el.naturalWidth <= 200 && el.naturalHeight <= 200) {
                   setImgBroken(true)
                 }
               }}
               onError={() => setImgBroken(true)}
               alt="Task Photo"
             />
-            <div className="absolute -top-2 -right-2 group/img cursor-pointer">
+            <button
+              type="button"
+              onClick={() => setLightboxPhoto({ url: rawImg, label: `${displayDept} | חדר ${displayRoom} — תמונת תקלה` })}
+              className="absolute -top-2 -right-2 group/img cursor-pointer"
+              title="הגדל תמונה"
+            >
               <svg className="w-6 h-6 relative z-20 bg-white rounded-full p-1 text-gray-500 shadow border hover:text-indigo-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
               </svg>
-              <div className="hidden group-hover/img:block absolute top-full md:bottom-full md:top-auto -right-4 mb-2 z-[100] p-2 bg-white rounded-2xl shadow-2xl border w-[300px] h-[300px] origin-bottom-right">
+              <div className="hidden group-hover/img:block absolute top-full md:bottom-full md:top-auto -right-4 mb-2 z-[100] p-2 bg-white rounded-2xl shadow-2xl border w-[300px] h-[300px] origin-bottom-right pointer-events-none">
                 <img src={rawImg} className="w-full h-full object-contain rounded-xl" alt="Task Photo Zoom" />
               </div>
-            </div>
+            </button>
           </>
         ) : (
           <div className="w-full h-full rounded-xl border border-gray-200 bg-gray-50/90 flex flex-col items-center justify-center text-gray-400 p-1.5 text-center select-none">
@@ -192,13 +202,17 @@ export function TaskCard({
         )}
 
         {isCompleted && showAfterPhoto && rawAfterImg && (
-          <div className="absolute -bottom-2 -left-2 w-12 h-12 rounded-lg border-2 border-green-500 shadow-md group/afterimg cursor-pointer bg-white">
+          <div
+            onClick={() => setLightboxPhoto({ url: rawAfterImg, label: `${displayDept} | חדר ${displayRoom} — תמונה לאחר ביצוע` })}
+            className="absolute -bottom-2 -left-2 w-12 h-12 rounded-lg border-2 border-green-500 shadow-md group/afterimg cursor-zoom-in bg-white"
+            title="הגדל תמונה לאחר ביצוע"
+          >
             <img
               src={rawAfterImg}
               className="w-full h-full object-cover rounded-md"
               onLoad={(e) => {
                 const el = e.currentTarget
-                if (rawAfterImg.includes("ibb.co") && el.naturalWidth === 180 && el.naturalHeight === 180) {
+                if (rawAfterImg.includes("ibb.co") && el.naturalWidth <= 200 && el.naturalHeight <= 200) {
                   setAfterImgBroken(true)
                 }
               }}
@@ -210,7 +224,7 @@ export function TaskCard({
                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                </svg>
             </div>
-            <div className="hidden group-hover/afterimg:block absolute top-full md:bottom-full md:top-auto left-0 mb-2 z-[100] p-2 bg-white rounded-2xl shadow-2xl border w-[300px] h-[300px] origin-bottom-left">
+            <div className="hidden group-hover/afterimg:block absolute top-full md:bottom-full md:top-auto left-0 mb-2 z-[100] p-2 bg-white rounded-2xl shadow-2xl border w-[300px] h-[300px] origin-bottom-left pointer-events-none">
               <img src={rawAfterImg} className="w-full h-full object-contain rounded-xl" alt="After Photo Zoom" />
             </div>
           </div>
@@ -395,16 +409,81 @@ export function TaskCard({
         </div>
       )}
       
-      {/* Mobile delete button (only visible on small screens since desktop has the sidebar) */}
-      <div className="md:hidden absolute bottom-4 left-4 z-20">
+      {/* Responsive Mobile / Tablet Action Bar */}
+      <div className="flex md:hidden flex-wrap items-center gap-2 pt-3 mt-1 border-t border-gray-200/80 w-full">
+        {!isPrinted && !isCompleted && teams && (
+          <select
+            className="bg-gray-50 border border-gray-300 text-gray-700 py-1.5 px-2.5 rounded-lg font-bold text-xs outline-none cursor-pointer"
+            value={task.sheet}
+            onChange={(e) => onChangeTeam?.(task.id, e.target.value)}
+          >
+            {!teams.some((t: any) => t.name === task.sheet) && (
+              <option value={task.sheet}>{task.sheet}</option>
+            )}
+            {teams.map((t: any) => (
+              <option key={t.id} value={t.name}>{t.name}</option>
+            ))}
+          </select>
+        )}
+        {(isPrinted || isCompleted) && task.worker && (
+          <span className="text-xs font-bold bg-indigo-50 text-indigo-800 px-2.5 py-1 rounded-lg border border-indigo-200">
+            👤 {task.worker}
+          </span>
+        )}
+        <button
+          onClick={() => onApprove?.(task.id)}
+          className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-colors ${
+            isCompleted
+              ? "bg-green-500 text-white hover:bg-green-600"
+              : "bg-green-50 text-green-700 border border-green-500 hover:bg-green-100"
+          }`}
+        >
+          <i className="fas fa-check"></i> {isCompleted ? "אישור סופי" : "סגור משימה"}
+        </button>
+        {(isPrinted || isCompleted) && (
+          <button
+            onClick={() => onReturnToOpen?.(task.id)}
+            className="bg-orange-50 text-orange-700 border border-orange-300 px-3 py-2 rounded-lg font-bold text-xs hover:bg-orange-100 flex items-center gap-1"
+          >
+            <i className="fas fa-undo-alt"></i> החזר / שנה
+          </button>
+        )}
         <button
           onClick={() => onDelete?.(task.id)}
-          className="bg-red-50 text-red-600 border border-red-200 w-9 h-9 flex justify-center items-center rounded-lg shadow-sm hover:bg-red-100 transition-colors"
+          className="bg-red-50 text-red-600 border border-red-200 w-9 h-9 flex justify-center items-center rounded-lg hover:bg-red-100 transition-colors"
           title="מחק משימה לצמיתות"
         >
           <i className="fas fa-trash-alt"></i>
         </button>
       </div>
     </div>
+
+    {/* Photo Lightbox Modal */}
+    <Modal
+      isOpen={Boolean(lightboxPhoto)}
+      onClose={() => setLightboxPhoto(null)}
+      title={lightboxPhoto?.label || "תצוגת תמונה"}
+      icon="fa-image"
+      iconVariant="blue"
+      size="lg"
+      zIndexClass="z-[70]"
+      closeOnBackdropClick={true}
+      footer={
+        <Button variant="outline" className="w-full h-11 rounded-xl font-bold" onClick={() => setLightboxPhoto(null)}>
+          סגור תמונה
+        </Button>
+      }
+    >
+      {lightboxPhoto && (
+        <div className="flex items-center justify-center bg-slate-900 rounded-2xl overflow-hidden p-2 max-h-[65vh]">
+          <img
+            src={lightboxPhoto.url}
+            alt={lightboxPhoto.label}
+            className="max-w-full max-h-[60vh] object-contain rounded-xl"
+          />
+        </div>
+      )}
+    </Modal>
+    </>
   )
 }

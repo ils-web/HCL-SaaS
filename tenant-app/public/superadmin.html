@@ -211,7 +211,7 @@
                             <label class="block text-sm font-bold text-gray-700 mb-1">Webhook URL (כתובת לעדכון אוטומטי בהגדרות המסוף)</label>
                             <div class="flex gap-2">
                                 <input type="text" id="payWebhookUrl" readonly value="https://hcl.co.il/api/webhook/payment" class="w-full p-3 bg-gray-100 border rounded-xl font-mono text-xs text-gray-600 outline-none text-left" dir="ltr">
-                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('payWebhookUrl').value); alert('הכתובת הועתקה');" class="bg-gray-200 hover:bg-gray-300 px-4 rounded-xl font-bold text-sm">העתק</button>
+                                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('payWebhookUrl').value); showSaToast('הכתובת הועתקה', 'success');" class="bg-gray-200 hover:bg-gray-300 px-4 rounded-xl font-bold text-sm">העתק</button>
                             </div>
                         </div>
 
@@ -688,6 +688,26 @@
             });
         }
 
+        function showSaToast(msg, type = 'info') {
+            const existing = document.getElementById('saToastBanner');
+            if (existing) existing.remove();
+            const el = document.createElement('div');
+            el.id = 'saToastBanner';
+            const bg = type === 'success' ? 'bg-emerald-600' : (type === 'error' ? 'bg-rose-600' : 'bg-indigo-600');
+            el.className = `fixed bottom-5 left-5 z-[110] ${bg} text-white px-5 py-3 rounded-2xl shadow-2xl font-bold text-sm`;
+            el.innerText = msg;
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeTenantModal();
+                closeResetPwdModal();
+                closeInvoiceModal();
+            }
+        });
+
         function renderPlans() {
             const grid = document.getElementById('plansListGrid');
             if(!grid) return;
@@ -698,29 +718,29 @@
                         ${p.isPopular ? '<span class="absolute -top-3 left-6 bg-indigo-600 text-white text-xs font-bold px-3 py-1 rounded-full shadow">⭐ הפופולרי ביותר</span>' : ''}
                         <div>
                             <div class="flex justify-between items-center mb-3">
-                                <input type="text" value="${p.name}" onchange="updatePlanField(${idx}, 'name', this.value)" class="font-black text-xl text-gray-800 border-b border-transparent hover:border-gray-300 focus:border-indigo-500 outline-none w-2/3">
+                                <input type="text" value="${p.name}" oninput="updatePlanField(${idx}, 'name', this.value)" class="font-black text-xl text-gray-800 border-b border-transparent hover:border-gray-300 focus:border-indigo-500 outline-none w-2/3">
                                 <span class="text-xs font-mono font-bold bg-gray-100 text-gray-600 px-2 py-1 rounded">${p.code}</span>
                             </div>
-                            <textarea onchange="updatePlanField(${idx}, 'description', this.value)" rows="2" class="w-full text-xs text-gray-500 border border-gray-100 rounded-lg p-2 mb-4 outline-none focus:border-indigo-400">${p.description || ''}</textarea>
+                            <textarea oninput="updatePlanField(${idx}, 'description', this.value)" rows="2" class="w-full text-xs text-gray-500 border border-gray-100 rounded-lg p-2 mb-4 outline-none focus:border-indigo-400">${p.description || ''}</textarea>
 
                             <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 mb-4 space-y-3">
                                 <div class="flex justify-between items-center">
                                     <span class="text-xs font-bold text-gray-600">מחיר חודשי (₪):</span>
-                                    <input type="number" value="${p.priceMonth}" onchange="updatePlanField(${idx}, 'priceMonth', Number(this.value))" class="w-24 p-1.5 bg-white border rounded font-bold text-left outline-none text-sm">
+                                    <input type="number" value="${p.priceMonth}" oninput="updatePlanField(${idx}, 'priceMonth', Number(this.value))" class="w-24 p-1.5 bg-white border rounded font-bold text-left outline-none text-sm">
                                 </div>
                                 <div class="flex justify-between items-center">
                                     <span class="text-xs font-bold text-gray-600">מחיר שנתי (₪):</span>
-                                    <input type="number" value="${p.priceYear}" onchange="updatePlanField(${idx}, 'priceYear', Number(this.value))" class="w-24 p-1.5 bg-white border rounded font-bold text-left outline-none text-sm">
+                                    <input type="number" value="${p.priceYear}" oninput="updatePlanField(${idx}, 'priceYear', Number(this.value))" class="w-24 p-1.5 bg-white border rounded font-bold text-left outline-none text-sm">
                                 </div>
                                 <div class="flex justify-between items-center">
                                     <span class="text-xs font-bold text-gray-600">מקס' מפקחים:</span>
-                                    <input type="number" value="${p.maxInspectors || 1}" onchange="updatePlanField(${idx}, 'maxInspectors', Number(this.value))" class="w-24 p-1.5 bg-white border rounded font-bold text-left outline-none text-sm">
+                                    <input type="number" value="${p.maxInspectors || 1}" oninput="updatePlanField(${idx}, 'maxInspectors', Number(this.value))" class="w-24 p-1.5 bg-white border rounded font-bold text-left outline-none text-sm">
                                 </div>
                             </div>
 
                             <div class="mb-4">
                                 <label class="block text-xs font-bold text-gray-700 mb-1">רשימת הטבות ופיצ'רים (שורה לכל הטבה):</label>
-                                <textarea onchange="updatePlanFeatures(${idx}, this.value)" rows="4" class="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none font-medium leading-relaxed">${(p.features || []).join('\n')}</textarea>
+                                <textarea oninput="updatePlanFeatures(${idx}, this.value)" rows="4" class="w-full text-xs bg-gray-50 border border-gray-200 rounded-xl p-2.5 outline-none font-medium leading-relaxed">${(p.features || []).join('\n')}</textarea>
                             </div>
                         </div>
 
@@ -773,12 +793,12 @@
             try {
                 const res = await apiCall('SAVE_PLANS', 'POST', { plans });
                 if(res && res.success) {
-                    alert('התוכניות והמחירים נשמרו בהצלחה!');
+                    showSaToast('התוכניות והמחירים נשמרו בהצלחה!', 'success');
                     loadDashboard();
                 } else {
-                    alert(res.error || 'שגיאה בשמירה');
+                    showSaToast(res.error || 'שגיאה בשמירה', 'error');
                 }
-            } catch(e) { alert('שגיאת תקשורת'); }
+            } catch(e) { showSaToast('שגיאת תקשורת', 'error'); }
         }
 
         function renderPaymentConfig() {
@@ -805,12 +825,12 @@
             try {
                 const res = await apiCall('SAVE_PAYMENT_CONFIG', 'POST', { paymentConfig: data });
                 if(res && res.success) {
-                    alert('הגדרות הסליקה נשמרו בהצלחה!');
+                    showSaToast('הגדרות הסליקה נשמרו בהצלחה!', 'success');
                     loadDashboard();
                 } else {
-                    alert(res.error || 'שגיאה בשמירת הגדרות סליקה');
+                    showSaToast(res.error || 'שגיאה בשמירת הגדרות סליקה', 'error');
                 }
-            } catch(e) { alert('שגיאת תקשורת'); }
+            } catch(e) { showSaToast('שגיאת תקשורת', 'error'); }
         }
 
         function renderLeads() {
@@ -1030,11 +1050,11 @@
             try {
                 const res = await apiCall('RESET_TENANT_PASSWORD', 'POST', { tenantId: currentResetTenantId, newEmail, newPassword: pwd });
                 if(res.success) {
-                    alert('פרטי הכניסה של הלקוח עודכנו בהצלחה!');
+                    showSaToast('פרטי הכניסה של הלקוח עודכנו בהצלחה!', 'success');
                     closeResetPwdModal();
                     loadDashboard();
                 } else {
-                    alert(res.error || 'שגיאה בעדכון פרטי הכניסה');
+                    showSaToast(res.error || 'שגיאה בעדכון פרטי הכניסה', 'error');
                 }
             } catch(e) { alert('Error resetting credentials'); }
         }

@@ -47,7 +47,7 @@ export default function AdminReactPage() {
     subscriptionEndsAt, setSubscriptionEndsAt, plans, setPlans,
     subscriptionModalOpen, setSubscriptionModalOpen,
     createTaskModalOpen, setCreateTaskModalOpen,
-    reworkModalTask, setReworkModalTask
+    reworkModalTask, setReworkModalTask, confirmAction
   } = adminState
   if (!tenantId && !loading) {
     return (
@@ -236,6 +236,8 @@ export default function AdminReactPage() {
         qrSettings={qrSettings}
         setQrSettings={setQrSettings}
         saveQrSettings={saveQrSettings}
+        activeDepts={activeDepts}
+        confirmAction={confirmAction}
         maxInspectors={maxInspectors}
         exportTasksToCSV={exportTasksToCSV}
         handleCleanupTasks={handleCleanupTasks}

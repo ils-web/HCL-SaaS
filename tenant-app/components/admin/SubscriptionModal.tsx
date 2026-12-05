@@ -166,8 +166,16 @@ export function SubscriptionModal({
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={onClose} title="חידוש ושדרוג מנוי HCL SaaS" className="max-w-5xl w-full">
-        <div className="space-y-6 max-h-[82vh] overflow-y-auto custom-scrollbar p-1" dir="rtl">
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        title="חידוש ושדרוג מנוי HCL SaaS"
+        subtitle="ניהול חבילת השירות, שדרוג ותשלום מאובטח"
+        icon="fa-crown"
+        iconVariant="amber"
+        size="2xl"
+      >
+        <div className="space-y-6" dir="rtl">
           
           {/* Header Info */}
           <div className="bg-gradient-to-l from-indigo-900 to-blue-900 rounded-3xl p-6 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4 shadow-md">
@@ -477,56 +485,50 @@ export function SubscriptionModal({
       </Modal>
 
       {/* Embedded Terms & Licensing Modal */}
-      {showTerms && (
-        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-md">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 md:p-8 shadow-2xl flex flex-col max-h-[90vh] text-gray-800" dir="rtl">
-            <div className="flex justify-between items-center border-b pb-4 mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600 text-xl">
-                  <i className="fas fa-file-contract"></i>
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">תנאי שימוש והסכם רישיון למערכת HCL</h3>
-                  <p className="text-xs text-gray-500">Software as a Service (SaaS) Agreement</p>
-                </div>
-              </div>
-              <button onClick={() => setShowTerms(false)} className="text-gray-400 hover:text-gray-600 text-2xl transition"><i className="fas fa-times"></i></button>
-            </div>
+      <Modal
+        isOpen={showTerms}
+        onClose={() => setShowTerms(false)}
+        title="תנאי שימוש והסכם רישיון למערכת HCL"
+        subtitle="Software as a Service (SaaS) Agreement"
+        icon="fa-file-contract"
+        iconVariant="indigo"
+        size="lg"
+        zIndexClass="z-[70]"
+        footer={
+          <Button
+            onClick={() => setShowTerms(false)}
+            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-11 rounded-xl font-black text-sm"
+          >
+            סגור ואישור
+          </Button>
+        }
+      >
+        <div className="space-y-4 text-right text-gray-700 text-xs leading-relaxed" dir="rtl">
+          <div className="bg-indigo-50 p-4 rounded-2xl border border-indigo-100 text-indigo-900">
+            <strong>הסכמה אוטומטית:</strong> שליחת טופס, הרשמה לניסיון, כניסה או ביצוע תשלום מהווים הסכמה מלאה, סופית ומחייבת לכלל תנאי הסכם זה.
+          </div>
 
-            <div className="flex-grow overflow-y-auto space-y-4 text-right text-gray-700 text-xs leading-relaxed pr-2">
-              <div className="bg-indigo-50 p-4 rounded-2xl border border-indigo-100 text-indigo-900">
-                <strong>הסכמה אוטומטית:</strong> שליחת טופס, הרשמה לניסיון, כניסה או ביצוע תשלום מהווים הסכמה מלאה, סופית ומחייבת לכלל תנאי הסכם זה.
-              </div>
+          <div>
+            <h4 className="font-bold text-indigo-900 text-sm mb-1">1. מהות השירות (SaaS)</h4>
+            <p>מערכת HCL פועלת כשירות ענן בתשלום ומספקת כלים מתקדמים לניהול, תיאום ותיעוד אחזקת מבנים, ניקיון וניהול צוותי שטח.</p>
+          </div>
 
-              <div>
-                <h4 className="font-bold text-indigo-900 text-sm mb-1">1. מהות השירות (SaaS)</h4>
-                <p>מערכת HCL פועלת כשירות ענן בתשלום ומספקת כלים מתקדמים לניהול, תיאום ותיעוד אחזקת מבנים, ניקיון וניהול צוותי שטח.</p>
-              </div>
+          <div>
+            <h4 className="font-bold text-indigo-900 text-sm mb-1">2. תשתית ענן עצמאית ואוטונומיה מוחלטת</h4>
+            <p>המערכת פועלת באופן בלעדי על גבי שרתי אינטרנט וענן חיצוניים ומאובטחים. <strong>המערכת הינה עצמאית ואוטונומית לחלוטין ואינה מקושרת לרשתות, למחשבים או למאגרי המידע הפנימיים של הארגון.</strong> המערכת אינה שואבת ואינה עושה שימוש בשום נתון פנימי של הלקוח.</p>
+          </div>
 
-              <div>
-                <h4 className="font-bold text-indigo-900 text-sm mb-1">2. תשתית ענן עצמאית ואוטונומיה מוחלטת</h4>
-                <p>המערכת פועלת באופן בלעדי על גבי שרתי אינטרנט וענן חיצוניים ומאובטחים. <strong>המערכת הינה עצמאית ואוטונומית לחלוטין ואינה מקושרת לרשתות, למחשבים או למאגרי המידע הפנימיים של הארגון.</strong> המערכת אינה שואבת ואינה עושה שימוש בשום נתון פנימי של הלקוח.</p>
-              </div>
+          <div>
+            <h4 className="font-bold text-indigo-900 text-sm mb-1">3. מדיניות מחיקת תמונות ומדיה לאחר 15 יום</h4>
+            <p>כל התמונות המועלות לצורך דיווח וטיפול בתקלות מאוחסנות בשרת מדיה חיצוני מאובטח. <strong>כל התמונות נמחקות באופן אוטומטי ולצמיתות לאחר 15 ימים ממועד העלאתן, ללא יכולת שחזור</strong>, במטרה לייעל משאבים ולחסוך מקום אחסון בשרתים.</p>
+          </div>
 
-              <div>
-                <h4 className="font-bold text-indigo-900 text-sm mb-1">3. מדיניות מחיקת תמונות ומדיה לאחר 15 יום</h4>
-                <p>כל התמונות המועלות לצורך דיווח וטיפול בתקלות מאוחסנות בשרת מדיה חיצוני מאובטח. <strong>כל התמונות נמחקות באופן אוטומטי ולצמיתות לאחר 15 ימים ממועד העלאתן, ללא יכולת שחזור</strong>, במטרה לייעל משאבים ולחסוך מקום אחסון בשרתים.</p>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-indigo-900 text-sm mb-1">4. אבטחת מידע ופרטיות</h4>
-                <p>הספק נוקט באמצעי אבטחה והצפנה מקובלים (SSL/TLS). המידע נשמר לשימושו הבלעדי של הלקוח ואינו מועבר לצדדים שלישיים.</p>
-              </div>
-            </div>
-
-            <div className="border-t pt-4 mt-4 flex justify-end">
-              <Button onClick={() => setShowTerms(false)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-2.5 rounded-xl font-bold text-sm">
-                סגור ואישור
-              </Button>
-            </div>
+          <div>
+            <h4 className="font-bold text-indigo-900 text-sm mb-1">4. אבטחת מידע ופרטיות</h4>
+            <p>הספק נוקט באמצעי אבטחה והצפנה מקובלים (SSL/TLS). המידע נשמר לשימושו הבלעדי של הלקוח ואינו מועבר לצדדים שלישיים.</p>
           </div>
         </div>
-      )}
+      </Modal>
     </>
   )
 }

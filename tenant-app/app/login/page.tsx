@@ -5,24 +5,25 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/Button"
 import { Input } from "@/components/ui/Input"
-import { toast, Toaster } from "react-hot-toast"
+import { toast } from "@/components/ui/Toast"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
   React.useEffect(() => {
     if (typeof window !== 'undefined' && window.location.search.includes('expired=1')) {
-      toast.error("פג תוקף החיבור שלך, נא להתחבר מחדש למערכת");
+      toast("פג תוקף החיבור שלך, נא להתחבר מחדש למערכת", "error");
     }
   }, [])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email || !password) {
-      toast.error("נא להזין אימייל וסיסמה")
+      toast("נא להזין אימייל וסיסמה", "error")
       return
     }
 
@@ -37,22 +38,30 @@ export default function LoginPage() {
       const data = await res.json()
 
       if (res.ok && data.success) {
-        // Store tenantId for frontend routing/SWR
+        if (data.token) {
+          localStorage.setItem("hcl_token", data.token)
+        }
+        if (data.role) {
+          localStorage.setItem("hcl_role", data.role)
+        }
         if (data.tenantId && data.tenantId !== 'all') {
           localStorage.setItem("hcl_tenantId", data.tenantId)
         }
         
-        toast.success("התחברת בהצלחה!")
+        toast("התחברת בהצלחה!", "success")
         
-        // Wait a bit for the cookie to settle and toast to show
         setTimeout(() => {
-          router.push('/admin-react')
-        }, 1000)
+          if (data.role === 'SUPERADMIN') {
+            window.location.href = '/superadmin.html'
+          } else {
+            router.push('/admin-react')
+          }
+        }, 700)
       } else {
-        toast.error(data.error || "שגיאה בהתחברות")
+        toast(data.error || "שגיאה בהתחברות", "error")
       }
     } catch (err) {
-      toast.error("שגיאת רשת, נסה שוב")
+      toast("שגיאת רשת, נסה שוב", "error")
     } finally {
       setLoading(false)
     }
@@ -60,7 +69,6 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#858d9c] flex items-center justify-center p-4" dir="rtl">
-      <Toaster position="top-center" />
       <div className="bg-white p-10 rounded-3xl shadow-2xl border border-gray-100 max-w-md w-full text-center relative overflow-hidden">
         {/* Decorative background shapes */}
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-32 h-32 rounded-full bg-blue-50 opacity-50 pointer-events-none"></div>
@@ -89,14 +97,24 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-sm font-bold text-gray-700 mb-1 ml-1">סיסמה</label>
-              <Input 
-                type="password" 
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full border-2 border-gray-200 rounded-xl p-4 font-mono text-left focus:border-blue-500 transition-colors bg-gray-50 focus:bg-white" 
-                placeholder="••••••••" 
-                dir="ltr"
-              />
+              <div className="relative">
+                <Input 
+                  type={showPassword ? "text" : "password"} 
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full border-2 border-gray-200 rounded-xl p-4 pr-11 font-mono text-left focus:border-blue-500 transition-colors bg-gray-50 focus:bg-white" 
+                  placeholder="••••••••" 
+                  dir="ltr"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-indigo-600 transition-colors"
+                  title={showPassword ? "הסתר סיסמה" : "הצג סיסמה"}
+                >
+                  <i className={`fas ${showPassword ? "fa-eye-slash" : "fa-eye"}`}></i>
+                </button>
+              </div>
             </div>
 
             <Button 
