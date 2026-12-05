@@ -74,7 +74,10 @@ function getNormalizedQrSettings(tenant: any) {
     inspectorPin: raw.inspectorPin ? String(raw.inspectorPin).trim() : defaultPin,
     requireInspectorPin: raw.requireInspectorPin !== undefined ? Boolean(raw.requireInspectorPin) : true,
     inspectorDevices: Array.isArray(raw.inspectorDevices) ? raw.inspectorDevices : [],
-    workerPushSubscriptions: Array.isArray(raw.workerPushSubscriptions) ? raw.workerPushSubscriptions : []
+    workerPushSubscriptions: Array.isArray(raw.workerPushSubscriptions) ? raw.workerPushSubscriptions : [],
+    hiddenQrDepartments: Array.isArray(raw.hiddenQrDepartments)
+      ? raw.hiddenQrDepartments.filter((x: any) => typeof x === 'string' && x.trim())
+      : []
   };
 }
 
@@ -1047,31 +1050,59 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       if (!departmentName || typeof departmentName !== 'string') {
         return NextResponse.json({ error: 'Missing departmentName' }, { status: 400 });
       }
-      const matchingDepts = await prisma.department.findMany({
-        where: { tenantId, name: departmentName.trim() }
+      const cleanName = departmentName.trim();
+      const nextHidden = Array.from(new Set([...(normalizedQr.hiddenQrDepartments || []), cleanName]));
+      const updatedQrSettings = { ...normalizedQr, hiddenQrDepartments: nextHidden };
+
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { qrSettings: updatedQrSettings as any }
       });
-      const deptIds = matchingDepts.map(d => d.id);
-      if (deptIds.length > 0) {
-        await prisma.task.updateMany({
-          where: { tenantId, departmentId: { in: deptIds } },
-          data: { departmentId: null }
-        });
-        await prisma.department.deleteMany({
-          where: { tenantId, id: { in: deptIds } }
-        });
-      }
-      return NextResponse.json({ status: 'success', deletedCount: deptIds.length });
+
+      // Only remove completely orphaned Department rows (0 tasks) — never detach tasks or wipe calendar filter
+      const deleted = await prisma.department.deleteMany({
+        where: { tenantId, name: cleanName, tasks: { none: {} } }
+      });
+
+      return NextResponse.json({
+        status: 'success',
+        deletedCount: deleted.count,
+        qrSettings: updatedQrSettings
+      });
     }
 
     if (action === 'CLEAR_DEPARTMENTS') {
-      await prisma.task.updateMany({
-        where: { tenantId, departmentId: { not: null } },
-        data: { departmentId: null }
+      const extraNames: string[] = Array.isArray(body.departmentNames)
+        ? body.departmentNames.filter((n: any) => typeof n === 'string' && n.trim()).map((n: string) => n.trim())
+        : [];
+      const existingDepts = await prisma.department.findMany({
+        where: { tenantId },
+        select: { name: true }
       });
+      const nextHidden = Array.from(
+        new Set([
+          ...(normalizedQr.hiddenQrDepartments || []),
+          ...existingDepts.map(d => d.name.trim()).filter(Boolean),
+          ...extraNames
+        ])
+      );
+      const updatedQrSettings = { ...normalizedQr, hiddenQrDepartments: nextHidden };
+
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { qrSettings: updatedQrSettings as any }
+      });
+
+      // Only remove completely orphaned Department rows (0 tasks) — never detach tasks or wipe calendar filter
       const deleted = await prisma.department.deleteMany({
-        where: { tenantId }
+        where: { tenantId, tasks: { none: {} } }
       });
-      return NextResponse.json({ status: 'success', deletedCount: deleted.count });
+
+      return NextResponse.json({
+        status: 'success',
+        deletedCount: deleted.count,
+        qrSettings: updatedQrSettings
+      });
     }
 
     if (action === 'CLOSE_OVERDUE_TASKS') {

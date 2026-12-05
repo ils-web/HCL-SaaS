@@ -205,14 +205,19 @@ export function AdminModals({
     }
   }, [configModalOpen, categories, activeConfigArea])
 
+  const hiddenQrDeptsSet = React.useMemo(() => {
+    const arr = Array.isArray(qrSettings?.hiddenQrDepartments) ? qrSettings.hiddenQrDepartments : []
+    return new Set<string>(arr)
+  }, [qrSettings])
+
   const combinedDeptOptions = React.useMemo(() => {
     return Array.from(
       new Set([
         ...activeDepts,
         ...tasks.map(t => t.dept)
-      ].filter(d => d && d !== "QR" && d !== "כללי"))
+      ].filter(d => d && d !== "QR" && d !== "כללי" && !hiddenQrDeptsSet.has(d)))
     )
-  }, [activeDepts, tasks])
+  }, [activeDepts, tasks, hiddenQrDeptsSet])
 
   const handleDeleteDepartment = (deptName: string) => {
     if (!tenantId || !deptName) return
@@ -226,7 +231,8 @@ export function AdminModals({
         const out = await res.json()
         if (out.status === "success") {
           setQrDept("")
-          toast(`המחלקה "${deptName}" הוסרה מהרשימה`, "success")
+          if (out.qrSettings) setQrSettings(out.qrSettings)
+          toast(`המחלקה "${deptName}" הוסרה מרשימת ה-QR`, "success")
           loadTasks()
         } else {
           toast(out.error || "שגיאה במחיקת מחלקה", "error")
@@ -236,11 +242,11 @@ export function AdminModals({
       }
     }
     if (confirmAction) {
-      confirmAction(`האם למחוק את המחלקה "${deptName}" מהרשימה? (המשימות הקיימות לא יימחקו)`, runDelete, {
+      confirmAction(`האם להסיר את המחלקה "${deptName}" מרשימת ה-Report QR? (המשימות והסינון הראשי לא יושפעו)`, runDelete, {
         variant: "danger",
-        confirmLabel: "מחק מחלקה"
+        confirmLabel: "הסר מהרשימה"
       })
-    } else if (window.confirm(`למחוק את המחלקה "${deptName}"?`)) {
+    } else if (window.confirm(`להסיר את המחלקה "${deptName}" מרשימת ה-QR?`)) {
       runDelete()
     }
   }
@@ -252,13 +258,14 @@ export function AdminModals({
         const res = await fetch(`/api/${tenantId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "CLEAR_DEPARTMENTS" })
+          body: JSON.stringify({ action: "CLEAR_DEPARTMENTS", departmentNames: combinedDeptOptions })
         })
         const out = await res.json()
         if (out.status === "success") {
           setQrDept("")
           setQrCustomDept("")
-          toast("רשימת המחלקות נוקתה בהצלחה!", "success")
+          if (out.qrSettings) setQrSettings(out.qrSettings)
+          toast("רשימת המחלקות ב-Report QR נוקתה בהצלחה!", "success")
           loadTasks()
         } else {
           toast(out.error || "שגיאה בניקוי הרשימה", "error")
@@ -269,11 +276,11 @@ export function AdminModals({
     }
     if (confirmAction) {
       confirmAction(
-        "האם לנקות את כל רשימת המחלקות השמורות (למשל מחלקות בדיקה ישנות)? המשימות עצמן לא יימחקו, ומחלקות חדשות יתווספו אוטומטית בהמשך.",
+        "האם לנקות את רשימת המחלקות ב-Report QR (מחלקות בדיקה ישנות)? המשימות הקיימות והסינון ליד היומן לא יושפעו כלל.",
         runClear,
         { variant: "danger", confirmLabel: "נקה רשימה" }
       )
-    } else if (window.confirm("לנקות את כל רשימת המחלקות?")) {
+    } else if (window.confirm("לנקות את רשימת המחלקות ב-Report QR?")) {
       runClear()
     }
   }
@@ -558,7 +565,11 @@ export function AdminModals({
           </div>
 
           <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold h-11 rounded-xl" onClick={() => {
-            const deptToUse = qrDept === 'custom' ? qrCustomDept : qrDept;
+            const deptToUse = (qrDept === 'custom' ? qrCustomDept : qrDept).trim();
+            if (deptToUse && hiddenQrDeptsSet.has(deptToUse)) {
+              const nextHidden = (qrSettings?.hiddenQrDepartments || []).filter((d: string) => d !== deptToUse);
+              saveQrSettings({ ...qrSettings, hiddenQrDepartments: nextHidden });
+            }
             const url = window.location.origin + "/report.html?tenantId=" + tenantId + (deptToUse ? "&dept=" + encodeURIComponent(deptToUse) : "");
             setWorkerQrGeneratedUrl(url);
           }}>
