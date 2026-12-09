@@ -779,6 +779,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     const PUBLIC_OR_FIELD_ACTIONS = new Set([
       'ADD_PERSONNEL_TASK',
       'GET_WORKER_TASKS',
+      'WORKER_ACCEPT_TASK',
       'WORKER_MARK_COMPLETED',
       'SAVE_WORKER_PUSH_SUBSCRIPTION',
       'VERIFY_INSPECTOR',
@@ -1632,16 +1633,33 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       whereClause.OR.push({ teamId: worker.teamId, workerId: null });
     }
 
-    const tasksDb = await prisma.task.findMany({
-      where: whereClause,
-      include: {
-        department: true,
-        area: true,
-        system: true,
-        team: true
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [tasksDb, completedTodayDb] = await Promise.all([
+      prisma.task.findMany({
+        where: whereClause,
+        include: {
+          department: true,
+          area: true,
+          system: true,
+          team: true
+        },
+        orderBy: { createdAt: 'desc' }
+      }),
+      prisma.task.findMany({
+        where: {
+          tenantId,
+          workerId: worker.id,
+          status: { in: ['COMPLETED', 'CLOSED'] },
+          updatedAt: { gte: twentyFourHoursAgo }
+        },
+        include: {
+          department: true,
+          system: true
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 30
+      })
+    ]);
 
     const rawTeamName = worker.team?.name || '';
     const trWorkerTeamName = targetLang !== 'he' && rawTeamName ? await translateCached(rawTeamName, targetLang) : rawTeamName;
@@ -1681,13 +1699,17 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         t.department?.name === 'QR'
       );
 
-      // 2. Parse notes to separate Manager Rework instructions, Worker history, and Original description
+      // 2. Parse notes to separate Manager Rework instructions, Worker acceptance tag, Worker history, and Original description
       const rawNotes = t.notes || '';
+      const workerAccepted = rawNotes.includes('[אושר לביצוע ע"י עובד]');
       const lines = rawNotes.split('\n').map(l => l.trim()).filter(Boolean);
       const reworkLines: string[] = [];
       const generalLines: string[] = [];
 
       for (const line of lines) {
+        if (line === '[אושר לביצוע ע"י עובד]') {
+          continue;
+        }
         if (line.startsWith('[הוחזר לתיקון') || line.startsWith('[ДОРАБОТКА')) {
           const cleanRework = line.replace(/^\[.*?\]:\s*/, '').trim();
           if (cleanRework) reworkLines.push(cleanRework);
@@ -1761,6 +1783,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         origReworkNote: origReworkNote,
         isRework,
         isQr,
+        workerAccepted,
         inspector: trInspector || origInspector,
         photoUrl: t.photoUrl || '',
         status: t.status,
@@ -1776,9 +1799,40 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       return b.updatedAt - a.updatedAt;
     });
 
+    // Translate completedToday defects in parallel
+    const completedToday = await Promise.all(
+      completedTodayDb.map(async (ct) => {
+        let deptName = ct.department?.name || 'כללי';
+        let roomName = ct.room || '';
+        if ((deptName === 'QR' || !deptName) && roomName.includes(' / ')) {
+          const parts = roomName.split(' / ');
+          deptName = parts[0];
+          roomName = parts.slice(1).join(' / ');
+        }
+        const rawDef = ct.system?.name || ct.customDefectName || 'משימת אחזקה';
+        const [trDept, trRoom, trDefect] = targetLang === 'he'
+          ? [deptName, roomName, rawDef]
+          : await Promise.all([
+              translateCached(deptName, targetLang),
+              translateCached(roomName, targetLang),
+              translateCached(rawDef, targetLang)
+            ]);
+        return {
+          id: ct.id,
+          dept: trDept || deptName,
+          room: trRoom || roomName,
+          defect: trDefect || rawDef,
+          status: ct.status,
+          completedAtStr: formatIsraelDateStr(ct.updatedAt),
+          hasAfterPhoto: Boolean(ct.afterPhotoUrl)
+        };
+      })
+    );
+
     return NextResponse.json({ 
       status: 'success', 
-      tasks, 
+      tasks,
+      completedToday,
       tenantName: tenant.name,
       vapidPublicKey: VAPID_PUBLIC_KEY,
       worker: { 
@@ -1994,6 +2048,35 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       count: affectedTasks.length
     });
 
+    return NextResponse.json({ status: 'success' });
+  }
+
+  if (action === 'WORKER_ACCEPT_TASK') {
+    const { taskId, workerId } = body;
+    if (!taskId || !workerId) return NextResponse.json({ error: 'Missing params' }, { status: 400 });
+
+    const [task, worker] = await Promise.all([
+      prisma.task.findUnique({ where: { id: taskId } }),
+      prisma.user.findUnique({ where: { id: workerId } })
+    ]);
+    if (!task || task.tenantId !== tenantId || !worker || worker.tenantId !== tenantId) {
+      return NextResponse.json({ error: 'Forbidden or not found' }, { status: 403 });
+    }
+
+    const currentNotes = task.notes || '';
+    const acceptTag = '[אושר לביצוע ע"י עובד]';
+    const nextNotes = currentNotes.includes(acceptTag)
+      ? currentNotes
+      : (currentNotes ? `${currentNotes}\n${acceptTag}` : acceptTag);
+
+    await prisma.task.update({
+      where: { id: taskId },
+      data: {
+        status: task.status === 'NEW' ? 'IN_PROGRESS' : task.status,
+        workerId: task.workerId || worker.id,
+        notes: nextNotes
+      }
+    });
     return NextResponse.json({ status: 'success' });
   }
 

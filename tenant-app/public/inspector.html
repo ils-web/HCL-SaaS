@@ -79,10 +79,17 @@
         </div>
     </div>
 
-    <div id="setupPage" class="page active p-4 md:p-8 max-w-lg mx-auto mt-6">
-        <div class="bg-white p-8 rounded-3xl shadow-lg border border-gray-100">
-            <div class="text-center mb-8">
-                <i class="fas fa-hospital-user fa-4x text-indigo-500 mb-4"></i>
+    <div id="setupPage" class="page active p-4 md:p-8 max-w-lg mx-auto mt-4">
+        <div class="bg-white p-6 md:p-8 rounded-3xl shadow-lg border border-gray-100">
+            <div class="flex justify-end mb-3">
+                <div class="inline-flex bg-gray-100 p-1 rounded-xl border border-gray-200 text-xs font-black" dir="ltr">
+                    <button type="button" onclick="setInspectorLang('he')" class="insp-lang-btn px-2.5 py-1 rounded-lg transition-all" data-lang="he">HE</button>
+                    <button type="button" onclick="setInspectorLang('ru')" class="insp-lang-btn px-2.5 py-1 rounded-lg transition-all" data-lang="ru">RU</button>
+                    <button type="button" onclick="setInspectorLang('en')" class="insp-lang-btn px-2.5 py-1 rounded-lg transition-all" data-lang="en">EN</button>
+                </div>
+            </div>
+            <div class="text-center mb-6">
+                <i class="fas fa-hospital-user fa-4x text-indigo-500 mb-3"></i>
                 <h1 id="appTitle" class="text-3xl font-black text-gray-800" data-i18n="title">Инспекция Систем</h1>
                 <p id="appSubtitle" class="text-gray-500 font-medium mt-2" data-i18n="subtitle">Управление активами и ремонтом</p>
             </div>
@@ -93,7 +100,9 @@
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-gray-700 mb-1" data-i18n="deptLabel">Отделение</label>
-                    <input type="text" id="department" class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 font-semibold text-lg" oninput="removeError(this)">
+                    <input type="text" id="department" list="deptSuggestions" class="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 font-semibold text-lg" oninput="removeError(this)">
+                    <datalist id="deptSuggestions"></datalist>
+                    <div id="deptQuickChips" class="flex flex-wrap gap-1.5 mt-2"></div>
                 </div>
                 <div id="pinBlock">
                     <div class="flex items-center justify-between mb-1">
@@ -117,21 +126,33 @@
         </div>
     </div>
 
+    <div id="inspToast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[300] hidden bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl font-black text-sm flex items-center gap-2"></div>
+
     <div id="inspectionPage" class="page p-3 md:p-6 max-w-3xl mx-auto">
-        <div class="bg-white p-5 rounded-3xl shadow-sm border border-gray-200 mb-4 flex justify-between items-center">
-            <div>
+        <div class="bg-white p-4 md:p-5 rounded-3xl shadow-sm border border-gray-200 mb-4 flex justify-between items-center gap-2">
+            <div class="min-w-0">
                 <h2 class="text-xl font-black text-gray-800" data-i18n="roomCheckTitle">Проверка помещений</h2>
-                <p class="text-sm text-indigo-600 font-bold mt-1" id="headerInfo"></p>
+                <p class="text-sm text-indigo-600 font-bold mt-1 truncate" id="headerInfo"></p>
             </div>
-            <button onclick="confirmExit()" class="bg-red-50 text-red-600 p-3 rounded-xl hover:bg-red-100 active:scale-95">
-                <i class="fas fa-sign-out-alt fa-lg"></i>
-            </button>
+            <div class="flex items-center gap-2 shrink-0">
+                <div class="inline-flex bg-gray-100 p-0.5 rounded-xl border border-gray-200 text-xs font-black" dir="ltr">
+                    <button type="button" onclick="setInspectorLang('he')" class="insp-lang-btn px-2 py-1.5 rounded-lg transition-all" data-lang="he">HE</button>
+                    <button type="button" onclick="setInspectorLang('ru')" class="insp-lang-btn px-2 py-1.5 rounded-lg transition-all" data-lang="ru">RU</button>
+                    <button type="button" onclick="setInspectorLang('en')" class="insp-lang-btn px-2 py-1.5 rounded-lg transition-all" data-lang="en">EN</button>
+                </div>
+                <button onclick="confirmExit()" class="bg-red-50 text-red-600 p-3 rounded-xl hover:bg-red-100 active:scale-95">
+                    <i class="fas fa-sign-out-alt fa-lg"></i>
+                </button>
+            </div>
         </div>
         
         <div class="bg-white p-5 rounded-3xl shadow-sm border border-gray-200 mb-4">
-            <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="roomLabel">Номер или название помещения:</label>
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <label class="block text-sm font-bold text-gray-700" data-i18n="roomLabel">Номер или название помещения:</label>
+                <button type="button" id="nextRoomChip" onclick="useNextSuggestedRoom()" class="hidden text-xs font-black bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-300 px-3 py-1 rounded-full transition-colors"></button>
+            </div>
             <div class="flex gap-2">
-                <input type="text" id="roomName" class="flex-1 min-w-0 px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-lg" data-i18n-ph="roomPlaceholder" placeholder="Напр: 101">
+                <input type="text" id="roomName" class="flex-1 min-w-0 px-4 py-3 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-indigo-500 font-bold text-lg" data-i18n-ph="roomPlaceholder" placeholder="Напр: 101" onkeydown="if(event.key==='Enter'){ event.preventDefault(); openRoom(); }">
                 <button onclick="openRoom()" class="shrink-0 px-6 py-3 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 font-bold text-lg shadow-sm active:scale-95" data-i18n="okBtn">ОК</button>
             </div>
         </div>
@@ -141,7 +162,7 @@
                 <h3 class="text-xl font-black"><span data-i18n="roomPrefix">Помещение:</span> <span id="currentRoomDisplay" class="text-yellow-300"></span></h3>
             </div>
 
-            <button id="allGoodBtn" onclick="showExitModal(true)" class="w-full bg-green-500 text-white py-4 px-4 rounded-2xl shadow-md font-black text-lg mb-6 active:scale-95 flex justify-center items-center gap-2">
+            <button id="allGoodBtn" onclick="saveRoomData(true)" class="w-full bg-green-500 hover:bg-green-600 text-white py-4 px-4 rounded-2xl shadow-md font-black text-lg mb-6 active:scale-95 flex justify-center items-center gap-2 transition-colors">
                 <i class="fas fa-check-circle text-2xl"></i> <span data-i18n="allGoodBtn">В помещении всё исправно</span>
             </button>
             
@@ -192,15 +213,36 @@
                     </button>
                 </div>
                 
-                <div class="flex gap-2 items-start mt-4">
-                    <textarea class="comment-text flex-1 p-4 text-base border border-gray-300 rounded-xl font-medium focus:ring-2 focus:ring-indigo-500 outline-none" rows="2" data-i18n-ph="commentPlaceholder" placeholder="Описание поломки..." oninput="removeError(this)"></textarea>
-                    <label class="p-4 bg-gray-50 border border-gray-300 rounded-xl cursor-pointer flex flex-col items-center justify-center w-20 hover:bg-gray-100 h-full min-h-[90px]" onclick="vibrate('light')">
-                        <i class="fas fa-camera text-gray-400 text-2xl mb-1"></i>
-                        <span class="text-[10px] text-gray-500 font-bold uppercase" data-i18n="photoLabel">Фото</span>
-                        <input type="file" accept="image/*" capture="environment" class="hidden photo-input" onchange="handlePhoto(this)">
-                    </label>
+                <!-- Quick Chips -->
+                <div class="flex flex-wrap gap-1.5 mt-2 quick-defect-chips"></div>
+
+                <div class="flex gap-2 items-start mt-3">
+                    <div class="flex-1 relative">
+                        <textarea class="comment-text w-full p-3.5 text-base border border-gray-300 rounded-xl font-medium focus:ring-2 focus:ring-indigo-500 outline-none" rows="2" data-i18n-ph="commentPlaceholder" placeholder="Описание поломки (необязательно)..." oninput="removeError(this)"></textarea>
+                        <button type="button" onclick="toggleIssueDictation(this)" class="mic-btn mt-1 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1 transition-colors">
+                            <i class="fas fa-microphone"></i> <span data-i18n="voiceBtn">Голосовой ввод</span>
+                        </button>
+                    </div>
+                    <div class="flex flex-col gap-1.5 shrink-0 w-24">
+                        <label class="p-2 bg-indigo-50 border border-indigo-200 rounded-xl cursor-pointer flex items-center justify-center gap-1 hover:bg-indigo-100 text-indigo-700 font-bold text-xs" onclick="vibrate('light')">
+                            <i class="fas fa-camera"></i>
+                            <span data-i18n="photoLabel">Фото</span>
+                            <input type="file" accept="image/*" capture="environment" class="hidden photo-input" onchange="handlePhoto(this)">
+                        </label>
+                        <label class="p-2 bg-gray-50 border border-gray-300 rounded-xl cursor-pointer flex items-center justify-center gap-1 hover:bg-gray-100 text-gray-700 font-bold text-xs" onclick="vibrate('light')">
+                            <i class="fas fa-images"></i>
+                            <span data-i18n="galleryLabel">Галерея</span>
+                            <input type="file" accept="image/*" class="hidden gallery-input" onchange="handlePhoto(this)">
+                        </label>
+                    </div>
                 </div>
-                <div class="photo-indicator hidden text-sm text-green-600 font-bold mt-3 bg-green-50 p-2 rounded-lg text-center"><i class="fas fa-check-circle mx-1"></i><span data-i18n="photoAdded">Фото добавлено</span></div>
+                <div class="photo-indicator hidden mt-3 bg-green-50 border border-green-200 p-2 rounded-xl flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-sm text-green-700 font-bold">
+                        <img class="photo-thumb w-10 h-10 object-cover rounded-lg border hidden" src="" alt="Preview">
+                        <span><i class="fas fa-check-circle mx-1"></i><span data-i18n="photoAdded">Фото добавлено</span></span>
+                    </div>
+                    <button type="button" onclick="clearIssuePhoto(this)" class="text-xs font-bold text-rose-600 px-2 py-1 hover:underline">✕</button>
+                </div>
                 
                 <button onclick="attemptCollapse(this)" class="collapse-btn w-full mt-5 bg-gray-100 text-gray-700 py-4 rounded-xl font-black text-lg hover:bg-gray-200 flex items-center justify-center gap-2 active:scale-95">
                     <i class="fas fa-check"></i> <span data-i18n="collapseBtn">Готово (Свернуть)</span>
@@ -259,15 +301,45 @@
             } catch (e) {}
         }
         
-        // НОВЫЕ ПЕРЕВОДЫ ДОБАВЛЕНЫ СЮДА
+        // НОВЫЕ ПЕРЕВОДЫ ДОБАВЛЕНЫ СЮДА (RU / HE / EN)
         const dict = {
-            ru: { syncText: "Синхронизация...", title: "Инспекция Систем", subtitle: "Управление активами и ремонтом", inspectorLabel: "ФИО инспектора", deptLabel: "Отделение (напр. А 1)", pinLabel: "🔐 Код доступа инспектора (PIN)", pinPlaceholder: "Код из админки (напр. 2580)", pinAutoLoaded: "✅ Авторизовано по QR", startBtn: "Начать проверку", roomCheckTitle: "Проверка помещений", roomLabel: "Номер или название помещения:", roomPlaceholder: "Напр: 101", okBtn: "ОК", cancelBtn: "Отмена", yesBtn: "Да", roomPrefix: "Помещение:", allGoodBtn: "В помещении всё исправно", addIssueBtn: "Добавить неисправность", saveRoomBtn: "Сохранить дефекты помещения", inspectedTitle: "Уже проверено:", emptyList: "(пока пусто)", finishBtn: "Завершить проверку отделения", whatBroken: "Что неисправно?", ratingLabel: "Действие:", btnRepair: "Ремонт", btnReplace: "Замена", selectDefault: "Выберите систему...", otherOption: "🔧 Другое (вписать вручную)...", customPlaceholder: "Впишите название...", commentPlaceholder: "Описание поломки (обязательно)...", photoLabel: "Фото", photoAdded: "Фотография добавлена", alertUnsavedRoom: "Внимание! Сначала сохраните текущее открытое помещение!", alertFillFields: "Заполните все обязательные поля (подсвечены красным)!", detailsTitle: "Детали помещения", newIssueTitle: "Новая неисправность...", collapseBtn: "Готово (Свернуть)", exitModalTitle: "Завершить проверку помещения?", exitModalDesc: "Вы собираетесь закончить проверку этого помещения и перейти к другому. Вернуться и изменить данные будет нельзя. Продолжить?", exitModalConfirm: "Да, выйти", noTenantErr: "Организация не найдена! Пожалуйста, отсканируйте QR-код вашей организации заново." },
-            he: { syncText: "מסנכרן...", title: "בדיקת מערכות", subtitle: "ניהול נכסים ותיקונים", inspectorLabel: "שם הבודק", deptLabel: "מחלקה (לדוגמה A 1)", pinLabel: "🔐 קוד גישה למפקח (PIN)", pinPlaceholder: "קוד מפאנל הניהול (למשל 2580)", pinAutoLoaded: "✅ מורשה באמצעות QR", startBtn: "התחל בדיקה", roomCheckTitle: "בדיקת חדרים", roomLabel: "מספר או שם חדר:", roomPlaceholder: "לדוגמה: 101", okBtn: "אישור", cancelBtn: "ביטול", yesBtn: "כן", roomPrefix: "חדר:", allGoodBtn: "הכל תקין בחדר זה", addIssueBtn: "הוסף תקלה", saveRoomBtn: "שמור תקלות חדר", inspectedTitle: "כבר נבדקו:", emptyList: "(ריק)", finishBtn: "סיים בדיקת מחלקה", whatBroken: "מה תקול?", ratingLabel: "פעולה:", btnRepair: "תיקון", btnReplace: "החלפה", selectDefault: "בחר מערכת...", otherOption: "🔧 אחר (הזן ידנית)...", customPlaceholder: "הזן שם...", commentPlaceholder: "תיאור התקלה (חובה)...", photoLabel: "תמונה", photoAdded: "תמונה צורפה", alertUnsavedRoom: "שים לב! אנא שמור קודם את החדר הפתוח הנוכחי!", alertFillFields: "נא למלא את כל שדות החובה (מודגשים באדום)!", detailsTitle: "פירוט חדר", newIssueTitle: "תקלה חדשה...", collapseBtn: "מוכן (מזער)", exitModalTitle: "לסיים בדיקת חדר?", exitModalDesc: "אתה עומד לסיים את הבדיקה של חדר זה ולעבור לאחר. לא תוכל לחזור ולערוך נתונים. להמשיך?", exitModalConfirm: "כן, לסיים", noTenantErr: "לא נמצא ארגון! אנא סרוק שוב את קוד ה-QR של הארגון שלך." }
+            ru: { syncText: "Синхронизация...", title: "Инспекция Систем", subtitle: "Управление активами и ремонтом", inspectorLabel: "ФИО инспектора", deptLabel: "Отделение (выберите или введите)", pinLabel: "🔐 Код доступа инспектора (PIN)", pinPlaceholder: "Код из админки (напр. 2580)", pinAutoLoaded: "✅ Авторизовано по QR", startBtn: "Начать проверку", roomCheckTitle: "Проверка помещений", roomLabel: "Номер или название помещения:", roomPlaceholder: "Напр: 101", okBtn: "ОК", cancelBtn: "Отмена", yesBtn: "Да", roomPrefix: "Помещение:", allGoodBtn: "В помещении всё исправно (1 клик)", addIssueBtn: "Добавить неисправность", saveRoomBtn: "Сохранить дефекты помещения", inspectedTitle: "Уже проверено:", emptyList: "(пока пусто)", finishBtn: "Завершить проверку отделения", whatBroken: "Что неисправно?", ratingLabel: "Действие:", btnRepair: "Ремонт", btnReplace: "Замена", selectDefault: "Выберите систему...", otherOption: "🔧 Другое (вписать вручную)...", customPlaceholder: "Впишите название...", commentPlaceholder: "Комментарий (необязательно для систем из списка)...", voiceBtn: "Голос", photoLabel: "Камера", galleryLabel: "Галерея", photoAdded: "Фото добавлено", alertUnsavedRoom: "Внимание! Сначала сохраните текущее открытое помещение!", alertFillFields: "Выберите систему и действие (для «Другое» также введите описание)!", detailsTitle: "Детали помещения", newIssueTitle: "Новая неисправность...", collapseBtn: "Готово (Свернуть)", exitModalTitle: "Завершить проверку помещения?", exitModalDesc: "Вы собираетесь закончить проверку этого помещения и перейти к другому. Вернуться и изменить данные будет нельзя. Продолжить?", exitModalConfirm: "Да, выйти", noTenantErr: "Организация не найдена! Пожалуйста, отсканируйте QR-код вашей организации заново.", nextRoomPrefix: "След.:", roomOkToast: "помещение отмечено «Всё исправно»", quickChips: ["Сломано", "Не работает", "Течёт / капает", "Отсутствует"] },
+            he: { syncText: "מסנכרן...", title: "בדיקת מערכות", subtitle: "ניהול נכסים ותיקונים", inspectorLabel: "שם הבודק", deptLabel: "מחלקה (בחר מהרשימה או הקלד)", pinLabel: "🔐 קוד גישה למפקח (PIN)", pinPlaceholder: "קוד מפאנל הניהול (למשל 2580)", pinAutoLoaded: "✅ מורשה באמצעות QR", startBtn: "התחל בדיקה", roomCheckTitle: "בדיקת חדרים", roomLabel: "מספר או שם חדר:", roomPlaceholder: "לדוגמה: 101", okBtn: "אישור", cancelBtn: "ביטול", yesBtn: "כן", roomPrefix: "חדר:", allGoodBtn: "הכל תקין בחדר זה (בלחיצה 1)", addIssueBtn: "הוסף תקלה", saveRoomBtn: "שמור תקלות חדר", inspectedTitle: "כבר נבדקו:", emptyList: "(ריק)", finishBtn: "סיים בדיקת מחלקה", whatBroken: "מה תקול?", ratingLabel: "פעולה:", btnRepair: "תיקון", btnReplace: "החלפה", selectDefault: "בחר מערכת...", otherOption: "🔧 אחר (הזן ידנית)...", customPlaceholder: "הזן שם...", commentPlaceholder: "הערה / תיאור (אופציונלי למערכות מהרשימה)...", voiceBtn: "הכתבה", photoLabel: "מצלמה", galleryLabel: "גלריה", photoAdded: "תמונה צורפה", alertUnsavedRoom: "שים לב! אנא שמור קודם את החדר הפתוח הנוכחי!", alertFillFields: "בחר מערכת ופעולה (עבור 'אחר' חובה להזין תיאור)!", detailsTitle: "פירוט חדר", newIssueTitle: "תקלה חדשה...", collapseBtn: "מוכן (מזער)", exitModalTitle: "לסיים בדיקת חדר?", exitModalDesc: "אתה עומד לסיים את הבדיקה של חדר זה ולעבור לאחר. לא תוכל לחזור ולערוך נתונים. להמשיך?", exitModalConfirm: "כן, לסיים", noTenantErr: "לא נמצא ארגון! אנא סרוק שוב את קוד ה-QR של הארגון שלך.", nextRoomPrefix: "הבא:", roomOkToast: "נשמר כהכל תקין ✅", quickChips: ["שבור", "לא עובד", "נוזל / דולף", "חסר"] },
+            en: { syncText: "Syncing...", title: "System Inspection", subtitle: "Facility & Maintenance Audit", inspectorLabel: "Inspector Name", deptLabel: "Department (pick or type)", pinLabel: "🔐 Inspector PIN Code", pinPlaceholder: "Admin PIN (e.g. 2580)", pinAutoLoaded: "✅ Verified via QR", startBtn: "Start Inspection", roomCheckTitle: "Room Inspection", roomLabel: "Room Number / Location:", roomPlaceholder: "e.g. 101", okBtn: "OK", cancelBtn: "Cancel", yesBtn: "Yes", roomPrefix: "Room:", allGoodBtn: "Everything OK (1-Tap Save)", addIssueBtn: "Add Defect", saveRoomBtn: "Save Room Defects", inspectedTitle: "Inspected:", emptyList: "(empty)", finishBtn: "Finish Department", whatBroken: "What is faulty?", ratingLabel: "Action:", btnRepair: "Repair", btnReplace: "Replace", selectDefault: "Select system...", otherOption: "🔧 Other (type manually)...", customPlaceholder: "Enter name...", commentPlaceholder: "Notes (optional for listed systems)...", voiceBtn: "Voice", photoLabel: "Camera", galleryLabel: "Gallery", photoAdded: "Photo attached", alertUnsavedRoom: "Save the currently open room first!", alertFillFields: "Select system & action (description required for 'Other')!", detailsTitle: "Room Details", newIssueTitle: "New defect...", collapseBtn: "Done (Collapse)", exitModalTitle: "Finish room check?", exitModalDesc: "You are about to save and close this room check. Continue?", exitModalConfirm: "Yes, Save", noTenantErr: "Organization not found! Please re-scan your QR code.", nextRoomPrefix: "Next:", roomOkToast: "marked All Good ✅", quickChips: ["Broken", "Not working", "Leaking", "Missing"] }
         };
 
-        const isHebrew = (navigator.language || navigator.userLanguage).toLowerCase().startsWith('he');
-        const T = dict[isHebrew ? 'he' : 'ru'];
-        let state = { inspector: '', department: '', inspectorPin: '', requirePin: true, currentRoom: '', inspectedRooms: {}, categories: {}, isRunning: false };
+        const _browserLang = (navigator.language || navigator.userLanguage || 'he').toLowerCase();
+        let activeInspLang = localStorage.getItem('hcl_inspector_lang') || (_browserLang.startsWith('he') ? 'he' : (_browserLang.startsWith('ru') ? 'ru' : 'en'));
+        if (!dict[activeInspLang]) activeInspLang = 'he';
+        let isHebrew = activeInspLang === 'he';
+        let T = dict[activeInspLang];
+        let state = { inspector: '', department: '', inspectorPin: '', requirePin: true, currentRoom: '', inspectedRooms: {}, categories: {}, departments: [], isRunning: false };
+
+        function showInspToast(msg) {
+            const el = document.getElementById('inspToast');
+            if (!el) return;
+            el.innerText = msg;
+            el.classList.remove('hidden');
+            clearTimeout(el._timer);
+            el._timer = setTimeout(() => el.classList.add('hidden'), 3000);
+        }
+
+        function setInspectorLang(langCode) {
+            if (!dict[langCode]) return;
+            activeInspLang = langCode;
+            isHebrew = langCode === 'he';
+            T = dict[langCode];
+            localStorage.setItem('hcl_inspector_lang', langCode);
+            document.documentElement.dir = isHebrew ? 'rtl' : 'ltr';
+            document.documentElement.lang = langCode;
+            document.querySelectorAll('.insp-lang-btn').forEach(btn => {
+                const active = btn.dataset.lang === langCode;
+                btn.className = active
+                    ? 'insp-lang-btn px-2.5 py-1 rounded-lg bg-indigo-600 text-white shadow-xs transition-all'
+                    : 'insp-lang-btn px-2.5 py-1 rounded-lg text-gray-600 hover:bg-gray-200 transition-all';
+            });
+            applyTranslations(document);
+        }
 
         function vibrate(type = 'light') { if (!navigator.vibrate) return; try { if (type === 'light') navigator.vibrate(30); else if (type === 'medium') navigator.vibrate(60); else if (type === 'error') navigator.vibrate([100, 50, 100]); } catch(e) {} }
         function appAlert(message) { vibrate('error'); document.getElementById('customAlertText').innerText = message; document.getElementById('customAlert').classList.remove('hidden'); }
@@ -365,14 +437,40 @@
                     state.categories = data.categories;
                     localStorage.setItem(`hcl_cats_${_tId}`, JSON.stringify(state.categories));
                 }
+                if (Array.isArray(data.departments) && data.departments.length > 0) {
+                    state.departments = data.departments.filter(d => d && d !== 'QR' && d !== 'כללי');
+                    renderDepartmentSuggestions(state.departments);
+                }
             } catch(e) {
                 console.error("fetchTenantInfo error:", e);
             }
         }
 
+        function renderDepartmentSuggestions(depts) {
+            const dl = document.getElementById('deptSuggestions');
+            const chips = document.getElementById('deptQuickChips');
+            if (dl) {
+                dl.innerHTML = depts.map(d => `<option value="${String(d).replace(/"/g, '&quot;')}"></option>`).join('');
+            }
+            if (chips) {
+                chips.innerHTML = depts.slice(0, 12).map(d => `
+                    <button type="button" onclick="selectQuickDept('${String(d).replace(/'/g, "\\'")}')" class="text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-full transition-colors">
+                        ${String(d).replace(/</g, '&lt;')}
+                    </button>
+                `).join('');
+            }
+        }
+        function selectQuickDept(name) {
+            const inp = document.getElementById('department');
+            if (inp) {
+                inp.value = name;
+                removeError(inp);
+                inp.dispatchEvent(new Event('input'));
+            }
+        }
+
         document.addEventListener("DOMContentLoaded", () => {
-            if (isHebrew) { document.documentElement.dir = 'rtl'; document.documentElement.lang = 'he'; document.getElementById('roomName').classList.replace('rounded-l-xl', 'rounded-r-xl'); document.getElementById('roomName').nextElementSibling.classList.replace('rounded-r-xl', 'rounded-l-xl'); }
-            applyTranslations(document);
+            setInspectorLang(activeInspLang);
             try {
                 const savedSetup = sessionStorage.getItem(`hcl_insp_setup_${_tId}`);
                 if (savedSetup) {
@@ -569,7 +667,7 @@
             if (!sel.value) { sel.classList.add('error-shake'); isValid = false; }
             else if (sel.value === 'OTHER' && !cInp.value.trim()) { cInp.classList.add('error-shake'); isValid = false; }
             if (!ratingBlock.dataset.val) { ratingBlock.classList.add('error-shake'); isValid = false; }
-            if (!comment.value.trim()) { comment.classList.add('error-shake'); isValid = false; }
+            if (sel.value === 'OTHER' && !comment.value.trim()) { comment.classList.add('error-shake'); isValid = false; }
 
             if (!isValid) { vibrate('error'); if(!row.dataset.warned) { appAlert(T.alertFillFields); row.dataset.warned = "true"; } return; }
 
@@ -594,7 +692,61 @@
             const temp = document.getElementById('issueTemplate').content.cloneNode(true); applyTranslations(temp);
             const select = temp.querySelector('.system-select'); let opts = `<option value="" disabled selected>${T.selectDefault}</option>`;
             for (const cat in state.categories) { opts += `<optgroup label="--- ${cat.toUpperCase()} ---">`; state.categories[cat].forEach(sys => opts += `<option value="${sys}">${sys}</option>`); opts += `</optgroup>`; }
-            opts += `<option value="OTHER">${T.otherOption}</option>`; select.innerHTML = opts; document.getElementById('issuesList').appendChild(temp);
+            opts += `<option value="OTHER">${T.otherOption}</option>`; select.innerHTML = opts;
+            const chipsZone = temp.querySelector('.quick-defect-chips');
+            if (chipsZone && Array.isArray(T.quickChips)) {
+                chipsZone.innerHTML = T.quickChips.map(c =>
+                    `<button type="button" onclick="appendIssueQuickChip(this, '${c.replace(/'/g, "\\'")}')" class="text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-full transition-colors">+ ${c}</button>`
+                ).join('');
+            }
+            document.getElementById('issuesList').appendChild(temp);
+        }
+
+        function appendIssueQuickChip(btn, text) {
+            const row = btn.closest('.issue-row');
+            const ta = row?.querySelector('.comment-text');
+            if (!ta) return;
+            ta.value = ta.value ? `${ta.value.trim()}, ${text}` : text;
+            removeError(ta);
+        }
+
+        function toggleIssueDictation(btn) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                return appAlert(isHebrew ? "הכתבה קולית אינה נתמכת בדפדפן זה" : "Голосовой ввод не поддерживается в этом браузере");
+            }
+            const row = btn.closest('.issue-row');
+            const ta = row?.querySelector('.comment-text');
+            if (!ta) return;
+            const rec = new SpeechRecognition();
+            rec.lang = activeInspLang === 'he' ? 'he-IL' : (activeInspLang === 'ru' ? 'ru-RU' : 'en-US');
+            rec.continuous = false;
+            rec.interimResults = false;
+            btn.classList.add('bg-red-600', 'text-white');
+            rec.onresult = (e) => {
+                const txt = e.results?.[0]?.[0]?.transcript || '';
+                if (txt) {
+                    ta.value = ta.value ? `${ta.value.trim()} ${txt}` : txt;
+                    removeError(ta);
+                }
+            };
+            rec.onend = () => {
+                btn.classList.remove('bg-red-600', 'text-white');
+            };
+            rec.onerror = () => {
+                btn.classList.remove('bg-red-600', 'text-white');
+            };
+            rec.start();
+        }
+
+        function clearIssuePhoto(btn) {
+            const row = btn.closest('.issue-row');
+            if (!row) return;
+            row.dataset.photoBase64 = '';
+            const ind = row.querySelector('.photo-indicator');
+            const thumb = row.querySelector('.photo-thumb');
+            if (thumb) { thumb.src = ''; thumb.classList.add('hidden'); }
+            if (ind) ind.classList.add('hidden');
         }
 
         async function removeIssue(btn, event) {
@@ -609,8 +761,13 @@
         function setRating(btn, val) { const parent = btn.parentElement; parent.classList.remove('error-shake'); parent.querySelectorAll('.status-btn').forEach(b => b.classList.remove('selected', 'ring-4', 'ring-gray-300')); btn.classList.add('selected', 'ring-4', 'ring-gray-300'); parent.dataset.val = val; }
 
         async function handlePhoto(input) {
-            const file = input.files[0]; if(!file) return;
-            const icon = input.closest('label').querySelector('i'); icon.className = "fas fa-spinner fa-spin text-indigo-500 text-2xl mb-1";
+            const file = input.files?.[0];
+            input.value = '';
+            if(!file) return;
+            const row = input.closest('.issue-row');
+            const icon = input.closest('label').querySelector('i');
+            const prevClass = icon.className;
+            icon.className = "fas fa-spinner fa-spin text-indigo-600";
             
             try {
                 const base64Data = await new Promise((resolve, reject) => {
@@ -633,17 +790,37 @@
                     reader.readAsDataURL(file);
                 });
                 
-                // Store compressed base64; backend uploads it reliably to freeimage.host / Imgur / DataURI
-                input.dataset.base64 = base64Data;
+                if (row) {
+                    row.dataset.photoBase64 = base64Data;
+                    const ind = row.querySelector('.photo-indicator');
+                    const thumb = row.querySelector('.photo-thumb');
+                    if (thumb) { thumb.src = base64Data; thumb.classList.remove('hidden'); }
+                    if (ind) ind.classList.remove('hidden');
+                }
             } catch (err) {
                 console.error("Photo processing error:", err);
                 appAlert(isHebrew ? "שגיאה בעיבוד התמונה. נסה שוב." : "Ошибка обработки фото. Попробуйте еще раз.");
-                icon.className = "fas fa-camera text-red-500 text-2xl mb-1";
+                icon.className = prevClass;
                 return;
             }
             
-            icon.className = "fas fa-camera text-green-500 text-2xl mb-1";
-            input.closest('.issue-row').querySelector('.photo-indicator').classList.remove('hidden');
+            icon.className = prevClass;
+        }
+
+        let suggestedNextRoomVal = '';
+        function computeNextRoomSuggestion(roomStr) {
+            const match = String(roomStr || '').match(/^(.*?)(\d+)$/);
+            if (!match) return '';
+            const prefix = match[1];
+            const numStr = match[2];
+            const nextNum = String(parseInt(numStr, 10) + 1).padStart(numStr.length, '0');
+            return `${prefix}${nextNum}`;
+        }
+        function useNextSuggestedRoom() {
+            if (!suggestedNextRoomVal) return;
+            document.getElementById('roomName').value = suggestedNextRoomVal;
+            document.getElementById('nextRoomChip').classList.add('hidden');
+            openRoom();
         }
 
         let pendingSaveIsAllGood = false;
@@ -682,16 +859,18 @@
             if (!isAllGood) {
                 const rows = document.querySelectorAll('.issue-row');
                 for(let row of rows) {
-                    let sys = row.querySelector('.system-select').value; if(sys === 'OTHER') sys = row.querySelector('.custom-system-input').value.trim();
+                    let rawSys = row.querySelector('.system-select').value;
+                    let sys = rawSys === 'OTHER' ? row.querySelector('.custom-system-input').value.trim() : rawSys;
                     const rBlock = row.querySelector('.rating-block'); const rating = rBlock ? rBlock.dataset.val : null; const comment = row.querySelector('.comment-text').value.trim();
-                    if(!sys || !rating || !comment) { 
+                    if(!sys || !rating || (rawSys === 'OTHER' && !comment)) { 
                         row.querySelector('.issue-body').classList.remove('hidden'); attemptCollapse(row.querySelector('.collapse-btn')); 
                         isSavingRoom = false;
                         if(sBtn){ sBtn.disabled = false; sBtn.style.opacity = "1"; }
                         if(aBtn){ aBtn.disabled = false; aBtn.style.opacity = "1"; }
                         return; 
                     }
-                    items.push({ name: sys, score: rating, comment: comment, photoBase64: row.querySelector('.photo-input').dataset.base64 || "" });
+                    const photoVal = row.dataset.photoBase64 || row.querySelector('.photo-input')?.dataset.base64 || "";
+                    items.push({ name: sys, score: rating, comment: comment, photoBase64: photoVal });
                     historyLog.push(`• ${sys} (${rating == 1 ? "החלפה" : "תיקון"})`);
                 }
             } else { historyLog.push("✅ הכל תקין"); }
@@ -743,10 +922,24 @@
                     return;
                 }
                 if (!res.ok) throw new Error('Server returned ' + res.status);
+                const savedRoomName = state.currentRoom;
                 localStorage.removeItem(`hcl_draft_room_${_tId}`); localStorage.removeItem(`hcl_draft_html_${_tId}`);
-                state.inspectedRooms[state.currentRoom] = historyLog; saveSession(); updateInspectedUI();
+                state.inspectedRooms[savedRoomName] = historyLog; saveSession(); updateInspectedUI();
                 document.getElementById('activeRoomBlock').classList.add('hidden'); document.getElementById('roomName').value = '';
                 document.getElementById('roomDetailsDisplay').classList.add('hidden'); window.scrollTo(0, 0);
+                if (isAllGood) {
+                    showInspToast(`✅ ${savedRoomName}: ${T.roomOkToast}`);
+                }
+                const nextSuggestion = computeNextRoomSuggestion(savedRoomName);
+                const nextChip = document.getElementById('nextRoomChip');
+                if (nextChip && nextSuggestion) {
+                    suggestedNextRoomVal = nextSuggestion;
+                    nextChip.innerText = `${T.nextRoomPrefix} ${nextSuggestion} ➔`;
+                    nextChip.classList.remove('hidden');
+                } else if (nextChip) {
+                    suggestedNextRoomVal = '';
+                    nextChip.classList.add('hidden');
+                }
             } catch(e) { appAlert(isHebrew ? "שגיאת רשת. בדוק את החיבור ונסה שוב." : "Сбой интернета. Проверьте сеть и нажмите 'Сохранить' еще раз."); } 
             finally { 
                 isSavingRoom = false;

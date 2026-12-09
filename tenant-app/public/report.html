@@ -53,6 +53,7 @@
             <div class="absolute top-0 right-0 ltr:left-0 ltr:right-auto">
                 <select id="langSelect" onchange="changeLanguage(this.value)" class="bg-gray-100 text-gray-600 text-xs font-bold py-1 px-2 rounded-lg outline-none cursor-pointer">
                     <option value="he">עברית</option>
+                    <option value="ar">العربية</option>
                     <option value="ru">Русский</option>
                     <option value="en">English</option>
                 </select>
@@ -65,9 +66,9 @@
         </div>
 
         <div class="space-y-5">
-            <!-- Reporter Name -->
+            <!-- Reporter Name (Optional) -->
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1" data-i18n="nameLabel">שם המדווח <span class="text-red-500">*</span></label>
+                <label class="block text-sm font-bold text-gray-700 mb-1" data-i18n="nameLabel">שם המדווח (אופציונלי)</label>
                 <input type="text" id="nameInput" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl font-bold text-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-colors" placeholder="ישראל ישראלי" data-i18n-ph="namePh">
             </div>
 
@@ -77,10 +78,36 @@
                 <input type="text" id="roomInput" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl font-bold text-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-colors" placeholder="101" data-i18n-ph="roomPh">
             </div>
 
-            <!-- Category -->
+            <!-- Category (Visual Touch Tiles synced to #categorySelect) -->
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1" data-i18n="categoryLabel">סוג התקלה <span class="text-red-500">*</span></label>
-                <select id="categorySelect" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl font-bold text-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-colors" onchange="toggleOtherInput()">
+                <label class="block text-sm font-bold text-gray-700 mb-2" data-i18n="categoryLabel">סוג התקלה <span class="text-red-500">*</span></label>
+                <div id="categoryTilesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    <button type="button" onclick="selectCategoryTile('חשמל')" data-cat="חשמל" class="cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all">
+                        <span class="text-2xl">⚡</span>
+                        <span class="text-xs font-black text-gray-800" data-i18n="catElec">חשמל</span>
+                    </button>
+                    <button type="button" onclick="selectCategoryTile('מיזוג_אוויר')" data-cat="מיזוג_אוויר" class="cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all">
+                        <span class="text-2xl">❄️</span>
+                        <span class="text-xs font-black text-gray-800" data-i18n="catAc">מיזוג אוויר</span>
+                    </button>
+                    <button type="button" onclick="selectCategoryTile('בינוי_ודלתות')" data-cat="בינוי_ודלתות" class="cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all">
+                        <span class="text-2xl">🚪</span>
+                        <span class="text-xs font-black text-gray-800" data-i18n="catBuild">בינוי ודלתות</span>
+                    </button>
+                    <button type="button" onclick="selectCategoryTile('מיטות')" data-cat="מיטות" class="cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all">
+                        <span class="text-2xl">🛏️</span>
+                        <span class="text-xs font-black text-gray-800" data-i18n="catBeds">מיטות / ריהוט</span>
+                    </button>
+                    <button type="button" onclick="selectCategoryTile('ניקיון')" data-cat="ניקיון" class="cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all">
+                        <span class="text-2xl">🧹</span>
+                        <span class="text-xs font-black text-gray-800" data-i18n="catClean">ניקיון</span>
+                    </button>
+                    <button type="button" onclick="selectCategoryTile('אחר')" data-cat="אחר" class="cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all">
+                        <span class="text-2xl">🔧</span>
+                        <span class="text-xs font-black text-gray-800" data-i18n="catOther">אחר</span>
+                    </button>
+                </div>
+                <select id="categorySelect" class="hidden" onchange="toggleOtherInput()">
                     <option value="" disabled selected data-i18n="catSelect">בחר סוג תקלה...</option>
                     <option value="חשמל" data-i18n="catElec">חשמל</option>
                     <option value="מיזוג_אוויר" data-i18n="catAc">מיזוג אוויר</option>
@@ -103,16 +130,31 @@
                 <textarea id="descInput" rows="3" class="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl font-medium text-base focus:ring-2 focus:ring-indigo-500 outline-none transition-colors" placeholder="..." data-i18n-ph="descPh"></textarea>
             </div>
 
-            <!-- Photo -->
+            <!-- Photo (Camera + Gallery + Thumbnail Preview) -->
             <div>
-                <label class="block text-sm font-bold text-gray-700 mb-1" data-i18n="photoLabel">צילום (אופציונלי)</label>
-                <label class="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
-                    <div class="flex flex-col items-center justify-center pt-5 pb-6">
-                        <i id="photoIcon" class="fas fa-camera text-2xl text-gray-400 mb-2"></i>
-                        <p class="text-sm font-bold text-gray-500" id="photoText" data-i18n="photoAdd">הוסף תמונה</p>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-sm font-bold text-gray-700" data-i18n="photoLabel">צילום (אופציונלי)</label>
+                    <button type="button" id="qrRemovePhotoBtn" onclick="clearQrPhoto()" class="hidden text-xs font-bold text-rose-600 hover:underline">✕</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 mb-2">
+                    <label class="flex items-center justify-center gap-2 py-3 px-3 border-2 border-indigo-200 rounded-xl cursor-pointer bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-xs transition-colors">
+                        <i class="fas fa-camera text-indigo-600"></i>
+                        <span data-i18n="cameraAdd">מצלמה</span>
+                        <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhoto(this)" />
+                    </label>
+                    <label class="flex items-center justify-center gap-2 py-3 px-3 border-2 border-gray-200 rounded-xl cursor-pointer bg-gray-50 hover:bg-gray-100 text-gray-700 font-bold text-xs transition-colors">
+                        <i class="fas fa-images text-gray-600"></i>
+                        <span data-i18n="galleryAdd">גלריה</span>
+                        <input id="galleryInput" type="file" accept="image/*" class="hidden" onchange="handlePhoto(this)" />
+                    </label>
+                </div>
+                <div id="photoPreviewWrap" class="hidden flex items-center gap-3 p-2.5 bg-green-50 border border-green-200 rounded-xl">
+                    <img id="photoPreviewImg" src="" alt="Preview" class="w-16 h-16 object-cover rounded-lg border bg-white shrink-0" />
+                    <div class="flex items-center gap-1.5 text-sm font-bold text-green-700">
+                        <i id="photoIcon" class="fas fa-check-circle"></i>
+                        <span id="photoText" data-i18n="photoAdd">תמונה צורפה</span>
                     </div>
-                    <input id="photoInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhoto(this)" />
-                </label>
+                </div>
             </div>
 
             <button id="uiSubmitBtn" onclick="submitReport()" class="w-full mt-4 bg-indigo-600 text-white py-4 rounded-xl font-black text-lg shadow-lg hover:bg-indigo-700 active:scale-95 transition-all" data-i18n="submitBtn">
@@ -132,9 +174,10 @@
         const API_URL = `/api/${_tId}`;
         
         const dict = {
-            ru: { pageTitle: "Сообщить о проблеме", formTitle: "Отправка заявки", nameLabel: "Ваше имя ", namePh: "Иван Иванов", roomLabel: "Кабинет / Место ", roomPh: "Напр. 101", categoryLabel: "Категория ", catSelect: "Выберите категорию...", catElec: "Электрика", catAc: "Кондиционер", catBuild: "Двери / Стены", catBeds: "Кровати / Оборудование", catClean: "Уборка", catOther: "Другое", descLabel: "Описание проблемы ", descPh: "Опишите проблему голосом или текстом...", photoLabel: "Фото (необязательно)", photoAdd: "Добавить фото", submitBtn: "Отправить заявку", sending: "Отправка...", successTitle: "Заявка отправлена!", successDesc: "Техническая служба скоро займется этим.", closeBtn: "Новая заявка", errorTitle: "Внимание!", errCustom: "Мы не сможем обработать Вашу заявку, если Вы не заполните обязательные поля!", closeErrBtn: "Понятно", errNet: "Ошибка сети." },
-            en: { pageTitle: "Report Issue", formTitle: "Report an Issue", nameLabel: "Your Name ", namePh: "John Doe", roomLabel: "Room / Location ", roomPh: "e.g. 101", categoryLabel: "Category ", catSelect: "Select category...", catElec: "Electricity", catAc: "AC", catBuild: "Doors / Walls", catBeds: "Beds / Medical Eq", catClean: "Cleaning", catOther: "Other", descLabel: "Description ", descPh: "Describe the issue...", photoLabel: "Photo (optional)", photoAdd: "Add Photo", submitBtn: "Submit Report", sending: "Sending...", successTitle: "Report Submitted!", successDesc: "The team will handle it soon.", closeBtn: "New Report", errorTitle: "Attention!", errCustom: "We cannot process your request if you do not fill in the mandatory fields!", closeErrBtn: "Got it", errNet: "Network error." },
-            he: { pageTitle: "דיווח על תקלה", formTitle: "דיווח על תקלה", nameLabel: "שם המדווח ", namePh: "ישראל ישראלי", roomLabel: "חדר / מיקום ", roomPh: "לדוגמה 101", categoryLabel: "סוג התקלה ", catSelect: "בחר סוג תקלה...", catElec: "חשמל", catAc: "מיזוג אוויר", catBuild: "בינוי ודלתות", catBeds: "מיטות / ציוד רפואי", catClean: "ניקיון", catOther: "אחר", descLabel: "תיאור התקלה ", descPh: "תאר את התקלה...", photoLabel: "צילום (אופציונלי)", photoAdd: "הוסף תמונה", submitBtn: "שלח דיווח", sending: "שולח...", successTitle: "הדיווח נשלח!", successDesc: "הצוות יטפל בזה בהקדם.", closeBtn: "דיווח חדש", errorTitle: "שים לב!", errCustom: "לא נוכל לטפל בפנייתך אם לא תמלא את שדות החובה!", closeErrBtn: "הבנתי", errNet: "שגיאת רשת." }
+            ru: { pageTitle: "Сообщить о проблеме", formTitle: "Отправка заявки", nameLabel: "Ваше имя (необязательно)", namePh: "Иван Иванов", roomLabel: "Кабинет / Место *", roomPh: "Напр. 101", categoryLabel: "Категория *", catSelect: "Выберите категорию...", catElec: "Электрика", catAc: "Кондиционер", catBuild: "Двери / Стены", catBeds: "Кровати / Мебель", catClean: "Уборка", catOther: "Другое", descLabel: "Описание проблемы *", descPh: "Опишите проблему голосом или текстом...", photoLabel: "Фото (необязательно)", cameraAdd: "Камера", galleryAdd: "Из галереи", photoAdd: "Фото прикреплено", submitBtn: "Отправить заявку", sending: "Отправка...", successTitle: "Заявка отправлена!", successDesc: "Техническая служба скоро займется этим.", closeBtn: "Новая заявка", errorTitle: "Внимание!", errCustom: "Укажите помещение, категорию и описание проблемы!", closeErrBtn: "Понятно", errNet: "Ошибка сети." },
+            en: { pageTitle: "Report Issue", formTitle: "Report an Issue", nameLabel: "Your Name (optional)", namePh: "John Doe", roomLabel: "Room / Location *", roomPh: "e.g. 101", categoryLabel: "Category *", catSelect: "Select category...", catElec: "Electricity", catAc: "AC", catBuild: "Doors / Walls", catBeds: "Beds / Furniture", catClean: "Cleaning", catOther: "Other", descLabel: "Description *", descPh: "Describe the issue...", photoLabel: "Photo (optional)", cameraAdd: "Camera", galleryAdd: "Gallery", photoAdd: "Photo attached", submitBtn: "Submit Report", sending: "Sending...", successTitle: "Report Submitted!", successDesc: "The team will handle it soon.", closeBtn: "New Report", errorTitle: "Attention!", errCustom: "Please enter room, category, and description!", closeErrBtn: "Got it", errNet: "Network error." },
+            he: { pageTitle: "דיווח על תקלה", formTitle: "דיווח על תקלה", nameLabel: "שם המדווח (אופציונלי)", namePh: "ישראל ישראלי", roomLabel: "חדר / מיקום *", roomPh: "לדוגמה 101", categoryLabel: "סוג התקלה *", catSelect: "בחר סוג תקלה...", catElec: "חשמל", catAc: "מיזוג אוויר", catBuild: "בינוי ודלתות", catBeds: "מיטות / ריהוט", catClean: "ניקיון", catOther: "אחר", descLabel: "תיאור התקלה *", descPh: "תאר את התקלה...", photoLabel: "צילום (אופציונלי)", cameraAdd: "מצלמה", galleryAdd: "גלריה", photoAdd: "תמונה צורפה", submitBtn: "שלח דיווח", sending: "שולח...", successTitle: "הדיווח נשלח!", successDesc: "הצוות יטפל בזה בהקדם.", closeBtn: "דיווח חדש", errorTitle: "שים לב!", errCustom: "נא למלא חדר, קטגוריה ותיאור תקלה!", closeErrBtn: "הבנתי", errNet: "שגיאת רשת." },
+            ar: { pageTitle: "الإبلاغ عن عطل", formTitle: "الإبلاغ عن عطل", nameLabel: "اسم المبلغ (اختياري)", namePh: "الاسم الكامل", roomLabel: "الغرفة / الموقع *", roomPh: "مثال 101", categoryLabel: "نوع العطل *", catSelect: "اختر نوع العطل...", catElec: "كهرباء", catAc: "تكييف", catBuild: "أبواب وجدران", catBeds: "أسرة / أثاث", catClean: "نظافة", catOther: "أخرى", descLabel: "وصف العطل *", descPh: "صف العطل صوتياً أو كتابة...", photoLabel: "صورة (اختياري)", cameraAdd: "كاميرا", galleryAdd: "المعرض", photoAdd: "تم إرفاق الصورة", submitBtn: "إرسال البلاغ", sending: "جاري الإرسال...", successTitle: "تم إرسال البلاغ!", successDesc: "سيقوم الفريق بمعالجته قريباً.", closeBtn: "بلاغ جديد", errorTitle: "انتبه!", errCustom: "يرجى تعبئة الغرفة ونوع العطل والوصف!", closeErrBtn: "فهمت", errNet: "خطأ في الشبكة." }
         };
 
         let lang = 'he';
@@ -185,11 +228,15 @@
                       if (d.name) document.getElementById('nameInput').value = d.name;
                       if (d.room) document.getElementById('roomInput').value = d.room;
                       if (d.category) {
-                          document.getElementById('categorySelect').value = d.category;
-                          toggleOtherInput();
+                          selectCategoryTile(d.category);
                       }
                       if (d.otherCategory) document.getElementById('otherCategoryInput').value = d.otherCategory;
                       if (d.desc) document.getElementById('descInput').value = d.desc;
+                  }
+                  const savedReporter = localStorage.getItem('hcl_report_last_name');
+                  const nameEl = document.getElementById('nameInput');
+                  if (savedReporter && nameEl && !nameEl.value) {
+                      nameEl.value = savedReporter;
                   }
               } catch (e) {}
 
@@ -237,9 +284,10 @@
 
             document.getElementById('deptDisplay').innerText = loadedTenantName ? `${loadedTenantName} • ${department}` : department;
 
-            // Detect language (force Hebrew unless ru/en explicitly detected to avoid mistakes)
-            const browserLang = (navigator.language || navigator.userLanguage).toLowerCase();
+            // Detect language
+            const browserLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
             if (browserLang.includes('ru')) { lang = 'ru'; isRtl = false; }
+            else if (browserLang.includes('ar')) { lang = 'ar'; isRtl = true; }
             else if (browserLang.includes('en')) { lang = 'en'; isRtl = false; }
             else { lang = 'he'; isRtl = true; } 
             
@@ -251,9 +299,23 @@
 
         function changeLanguage(newLang) {
             lang = newLang;
-            isRtl = (lang === 'he');
+            isRtl = (lang === 'he' || lang === 'ar');
             applyLangSetup();
             applyTranslations();
+        }
+
+        function selectCategoryTile(catVal) {
+            const sel = document.getElementById('categorySelect');
+            if (sel) sel.value = catVal;
+            document.querySelectorAll('.cat-tile').forEach(btn => {
+                const active = btn.dataset.cat === catVal;
+                btn.className = active
+                    ? 'cat-tile p-3 rounded-2xl border-2 border-indigo-600 bg-indigo-50 ring-2 ring-indigo-300 flex flex-col items-center justify-center gap-1.5 transition-all'
+                    : 'cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all';
+            });
+            document.getElementById('categoryTilesGrid')?.classList.remove('ring-2', 'ring-red-400', 'rounded-2xl', 'p-1');
+            toggleOtherInput();
+            saveReportDraft();
         }
 
         function applyLangSetup() {
@@ -276,13 +338,14 @@
             clearReportDraft();
             document.getElementById('roomInput').value = "";
             document.getElementById('descInput').value = "";
-            photoBase64 = "";
-            document.getElementById('photoIcon').className = "fas fa-camera text-2xl text-gray-400 mb-2";
-            document.getElementById('photoText').innerText = dict[lang].photoAdd;
+            clearQrPhoto();
             document.getElementById('successScreen').classList.add('hidden');
             const submitBtn = document.getElementById('uiSubmitBtn');
             if (submitBtn) submitBtn.disabled = false;
             document.getElementById('categorySelect').value = "";
+            document.querySelectorAll('.cat-tile').forEach(btn => {
+                btn.className = 'cat-tile p-3 rounded-2xl border-2 border-gray-200 bg-gray-50 hover:bg-indigo-50 flex flex-col items-center justify-center gap-1.5 transition-all';
+            });
             document.getElementById('otherCategoryInput').value = "";
             document.getElementById('otherCategoryInput').classList.add('hidden');
             [document.getElementById('nameInput'), document.getElementById('roomInput'), document.getElementById('categorySelect'), document.getElementById('otherCategoryInput'), document.getElementById('descInput')]
@@ -337,19 +400,36 @@
                 recognition.stop();
             } else {
                 if(lang === 'ru') recognition.lang = 'ru-RU';
+                else if(lang === 'ar') recognition.lang = 'ar-SA';
                 else if(lang === 'en') recognition.lang = 'en-US';
                 else recognition.lang = 'he-IL';
                 recognition.start();
             }
         }
 
+        function clearQrPhoto() {
+            photoBase64 = "";
+            const wrap = document.getElementById('photoPreviewWrap');
+            const img = document.getElementById('photoPreviewImg');
+            const rmBtn = document.getElementById('qrRemovePhotoBtn');
+            if (img) img.src = "";
+            if (wrap) wrap.classList.add('hidden');
+            if (rmBtn) rmBtn.classList.add('hidden');
+        }
+
         async function handlePhoto(input) {
-            const file = input.files[0]; if(!file) return;
+            const file = input.files?.[0];
+            input.value = '';
+            if(!file) return;
             const icon = document.getElementById('photoIcon');
             const text = document.getElementById('photoText');
+            const wrap = document.getElementById('photoPreviewWrap');
+            const prevImg = document.getElementById('photoPreviewImg');
+            const rmBtn = document.getElementById('qrRemovePhotoBtn');
             const isHebrew = (lang === 'he');
             
-            icon.className = "fas fa-spinner fa-spin text-indigo-500 text-2xl mb-2";
+            if (wrap) wrap.classList.remove('hidden');
+            if (icon) icon.className = "fas fa-spinner fa-spin text-indigo-500";
             
             try {
                 // Resize and get compressed base64
@@ -371,16 +451,15 @@
                     reader.readAsDataURL(file);
                 });
 
-                // Store compressed base64; backend uploads it reliably to freeimage.host / Imgur / DataURI
                 photoBase64 = base64Data;
-                icon.className = "fas fa-check-circle text-green-500 text-2xl mb-2";
-                text.innerText = lang === 'he' ? "תמונה צורפה" : (lang === 'ru' ? "Фото загружено" : "Photo Added");
+                if (prevImg) prevImg.src = base64Data;
+                if (rmBtn) rmBtn.classList.remove('hidden');
+                if (icon) icon.className = "fas fa-check-circle text-green-600";
+                if (text) text.innerText = dict[lang].photoAdd;
             } catch (err) {
                 console.error("Photo processing error:", err);
                 alert(isHebrew ? "שגיאה בעיבוד התמונה. נסה שוב." : "Ошибка обработки фото. Попробуйте снова.");
-                icon.className = "fas fa-camera text-gray-400 text-2xl mb-2";
-                text.innerText = dict[lang].photoAdd;
-                photoBase64 = "";
+                clearQrPhoto();
             }
         }
 
@@ -401,12 +480,19 @@
             
             let hasError = false;
             [reporterNameEl, roomEl, categoryEl, otherCategoryEl, descEl].forEach(el => el.classList.remove('border-red-500', 'ring-2', 'ring-red-200'));
+            document.getElementById('categoryTilesGrid')?.classList.remove('ring-2', 'ring-red-400', 'rounded-2xl', 'p-1');
 
-            if (!reporterName) { reporterNameEl.classList.add('border-red-500', 'ring-2', 'ring-red-200'); hasError = true; }
             if (!room) { roomEl.classList.add('border-red-500', 'ring-2', 'ring-red-200'); hasError = true; }
-            if (!categoryEl.value) { categoryEl.classList.add('border-red-500', 'ring-2', 'ring-red-200'); hasError = true; }
+            if (!categoryEl.value) {
+                document.getElementById('categoryTilesGrid')?.classList.add('ring-2', 'ring-red-400', 'rounded-2xl', 'p-1');
+                hasError = true;
+            }
             if (categoryEl.value === 'אחר' && !category) { otherCategoryEl.classList.add('border-red-500', 'ring-2', 'ring-red-200'); hasError = true; }
             if (!desc) { descEl.classList.add('border-red-500', 'ring-2', 'ring-red-200'); hasError = true; }
+
+            if (reporterName) {
+                try { localStorage.setItem('hcl_report_last_name', reporterName); } catch (e) {}
+            }
 
             if (hasError) {
                 const modal = document.getElementById('errorModal');

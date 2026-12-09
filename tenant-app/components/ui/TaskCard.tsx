@@ -56,6 +56,12 @@ export function TaskCard({
   const isPrinted = task.status === "בעבודה" || task.status === "מודפס"
   const isCompleted = task.status === "הושלם"
   const isClosed = task.status === "סגור"
+  const isWorkerAccepted = Boolean(task.comment?.includes('[אושר לביצוע ע"י עובד]'))
+  const cleanedComment = (task.comment || "")
+    .split("\n")
+    .filter(l => l.trim() !== '[אושר לביצוע ע"י עובד]')
+    .join("\n")
+    .trim()
   
   const isQr = Boolean(
     task.isQr ||
@@ -253,6 +259,11 @@ export function TaskCard({
               WorkerApp
             </div>
           )}
+          {isWorkerAccepted && !isCompleted && !isClosed && (
+            <div className="inline-flex items-center gap-1 bg-emerald-100 text-emerald-800 px-3 py-1 rounded-lg text-xs font-black border border-emerald-300 shadow-sm">
+              <span>👷 העובד אישר קבלה</span>
+            </div>
+          )}
           {task.comment?.includes("[הוחזר לתיקון") && (
             <div className="inline-flex items-center gap-1 bg-rose-100 text-rose-800 px-3 py-1 rounded-lg text-xs font-black border border-rose-300 shadow-sm">
               <i className="fas fa-undo-alt"></i> הוחזר לתיקון
@@ -269,8 +280,8 @@ export function TaskCard({
           <p className="font-bold text-gray-800">{task.defect}</p>
         </div>
         <div className="flex items-start gap-2 mt-1">
-          <p className="text-gray-700 font-semibold text-sm max-w-lg whitespace-pre-line leading-snug" title={task.comment || ""}>
-            {task.comment || "אין הערה"}
+          <p className="text-gray-700 font-semibold text-sm max-w-lg whitespace-pre-line leading-snug" title={cleanedComment}>
+            {cleanedComment || "אין הערה"}
           </p>
           <button
             onClick={() => onEditDefect?.(task.id)}
