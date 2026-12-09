@@ -1,13 +1,68 @@
 import { NextResponse } from 'next/server';
+import { jwtVerify } from 'jose';
 import { prisma } from '@/lib/prisma';
+import { getJwtSecret, getSystemGlobalSettings, saveSystemGlobalSettings } from '@/lib/superadminAuth';
 
-// Using shared prisma singleton
+const CRON_COOLDOWN_MS = 15 * 60 * 1000;
+let lastCronExecutedAt = 0;
+
+async function authorizeCronCaller(req: Request): Promise<{ ok: boolean; canForce: boolean }> {
+  const authHeader = req.headers.get('authorization') || '';
+  const cronSecret = (process.env.CRON_SECRET || '').trim();
+  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
+    return { ok: true, canForce: true };
+  }
+
+  const cookieHeader = req.headers.get('cookie') || '';
+  const match = cookieHeader.match(/auth_token=([^;]+)/);
+  const cookieToken = match ? match[1] : '';
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const token = bearerToken || cookieToken;
+
+  if (!token) return { ok: false, canForce: false };
+
+  try {
+    const verified = await jwtVerify(token, getJwtSecret());
+    const role = (verified.payload as { role?: string }).role;
+    if (role === 'SUPERADMIN') return { ok: true, canForce: true };
+    if (role === 'ADMIN') return { ok: true, canForce: false };
+  } catch {
+    return { ok: false, canForce: false };
+  }
+
+  return { ok: false, canForce: false };
+}
 
 export async function GET(req: Request) {
   try {
-    const fortyEightHoursAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
-    const fifteenDaysAgo = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
-    const sixMonthsAgo = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
+    const auth = await authorizeCronCaller(req);
+    if (!auth.ok) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const forceRun = auth.canForce && searchParams.get('force') === '1';
+    const nowMs = Date.now();
+
+    if (!forceRun && nowMs - lastCronExecutedAt < CRON_COOLDOWN_MS) {
+      const nextInSec = Math.ceil((CRON_COOLDOWN_MS - (nowMs - lastCronExecutedAt)) / 1000);
+      return NextResponse.json({ status: 'throttled', nextInSec });
+    }
+
+    const { settings: globalSettings } = await getSystemGlobalSettings();
+    const persistedLastRun = Number(globalSettings.lastCronExecutedAt || 0);
+    if (!forceRun && persistedLastRun && nowMs - persistedLastRun < CRON_COOLDOWN_MS) {
+      lastCronExecutedAt = persistedLastRun;
+      const nextInSec = Math.ceil((CRON_COOLDOWN_MS - (nowMs - persistedLastRun)) / 1000);
+      return NextResponse.json({ status: 'throttled', nextInSec });
+    }
+
+    lastCronExecutedAt = nowMs;
+    await saveSystemGlobalSettings({ lastCronExecutedAt: nowMs });
+
+    const fortyEightHoursAgo = new Date(nowMs - 48 * 60 * 60 * 1000);
+    const fifteenDaysAgo = new Date(nowMs - 15 * 24 * 60 * 60 * 1000);
+    const sixMonthsAgo = new Date(nowMs - 180 * 24 * 60 * 60 * 1000);
     
     // Auto-clear photos older than 15 days per license agreement
     await prisma.task.updateMany({

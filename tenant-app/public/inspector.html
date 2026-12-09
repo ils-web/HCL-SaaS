@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>HCL Инспектор</title>
     
-    <link rel="manifest" href="inspector-manifest.json">
+    <link id="inspectorManifestLink" rel="manifest" href="inspector-manifest.json">
     <meta name="theme-color" content="#4f46e5">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -214,8 +214,30 @@
         let _tId = urlParams.get('tenantId');
         if (_tId) {
             localStorage.setItem('hcl_inspector_tenantId', _tId);
+            try {
+                const mf = document.getElementById('inspectorManifestLink');
+                if (mf) {
+                    mf.href = `/api/manifest?app=inspector&tenantId=${encodeURIComponent(_tId)}`;
+                }
+                if (!urlParams.get('tenantId')) {
+                    const cleanUrl = new URL(window.location.href);
+                    cleanUrl.searchParams.set('tenantId', _tId);
+                    window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
+                }
+            } catch (e) {}
         } else {
             _tId = localStorage.getItem('hcl_inspector_tenantId') || '';
+            if (_tId) {
+                try {
+                    const mf = document.getElementById('inspectorManifestLink');
+                    if (mf) {
+                        mf.href = `/api/manifest?app=inspector&tenantId=${encodeURIComponent(_tId)}`;
+                    }
+                    const cleanUrl = new URL(window.location.href);
+                    cleanUrl.searchParams.set('tenantId', _tId);
+                    window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search);
+                } catch (e) {}
+            }
         }
         const API_URL = _tId ? `/api/${_tId}` : '';
 

@@ -1,8 +1,11 @@
-const CACHE_NAME = 'hcl-pwa-v5';
+const CACHE_NAME = 'hcl-pwa-v6';
 
 // Core assets to pre-cache
 const PRECACHE_ASSETS = [
   '/',
+  '/worker.html',
+  '/inspector.html',
+  '/report.html',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
@@ -103,8 +106,13 @@ self.addEventListener('fetch', (event) => {
   // We only want to handle GET requests
   if (event.request.method !== 'GET') return;
 
+  const url = new URL(event.request.url);
+
+  // Never cache dynamic manifest responses
+  if (url.pathname.startsWith('/api/manifest')) return;
+
   // For API requests: Network First, only cache valid 200 responses
-  if (event.request.url.includes('/api/')) {
+  if (url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(event.request)
         .then(response => {
@@ -119,7 +127,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // For HTML, CSS, JS and Images, use Network First / Stale-While-Revalidate
+  // For HTML pages / navigations: Network First so updates deploy immediately, with offline ignoreSearch fallback
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(event.request)
+        .then(networkResponse => {
+          if (networkResponse && networkResponse.status === 200) {
+            const copy = networkResponse.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(url.pathname, copy));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // For static assets/images: Stale-While-Revalidate
   event.respondWith(
     caches.match(event.request).then(cachedResponse => {
       const fetchPromise = fetch(event.request).then(networkResponse => {

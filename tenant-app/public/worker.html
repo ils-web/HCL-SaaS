@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="/worker-manifest.json">
+    <link id="workerManifestLink" rel="manifest" href="/worker-manifest.json">
     <title>Worker App</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -359,7 +359,19 @@
             workerId = params.get('workerId');
             localStorage.setItem('worker_tenantId', tenantId);
             localStorage.setItem('worker_workerId', workerId);
-            window.history.replaceState({}, document.title, "/worker.html");
+        }
+        if (tenantId && workerId) {
+            // Keep credentials in URL so iOS "Add to Home Screen" preserves identity across isolated PWA storage
+            try {
+                const desiredSearch = `?tenantId=${encodeURIComponent(tenantId)}&workerId=${encodeURIComponent(workerId)}`;
+                if (window.location.search !== desiredSearch) {
+                    window.history.replaceState({}, document.title, `/worker.html${desiredSearch}`);
+                }
+                const mf = document.getElementById('workerManifestLink');
+                if (mf) {
+                    mf.href = `/api/manifest?app=worker${desiredSearch.replace('?', '&')}`;
+                }
+            } catch (e) {}
         }
 
         const API_URL = tenantId ? `/api/${tenantId}` : '';

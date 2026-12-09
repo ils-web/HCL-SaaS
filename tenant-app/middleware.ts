@@ -19,6 +19,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith('/api/superadmin') || 
     pathname.startsWith('/api/dev') || 
     pathname.startsWith('/api/cron') ||
+    pathname.startsWith('/api/manifest') ||
     pathname.startsWith('/login') || 
     pathname.startsWith('/worker') || 
     pathname.startsWith('/inspector') ||

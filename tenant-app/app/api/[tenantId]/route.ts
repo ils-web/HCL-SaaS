@@ -81,6 +81,51 @@ function getNormalizedQrSettings(tenant: any) {
   };
 }
 
+const israelDateTimeFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jerusalem',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false
+});
+
+function formatIsraelDateStr(date: Date): string {
+  const parts = israelDateTimeFmt.formatToParts(date);
+  const map: Record<string, string> = {};
+  for (const p of parts) {
+    map[p.type] = p.value;
+  }
+  const hour = map.hour === '24' ? '00' : (map.hour || '00');
+  return `${map.day}/${map.month}/${map.year} ${hour}:${map.minute}`;
+}
+
+async function updateTenantQrSettingsAtomic(
+  tId: string,
+  mutator: (rawQr: Record<string, any>, normQr: ReturnType<typeof getNormalizedQrSettings>) => Record<string, any>
+) {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<Array<{ id: string; qrSettings: any }>>`
+      SELECT "id", "qrSettings"
+      FROM "Tenant"
+      WHERE "id" = ${tId}
+      FOR UPDATE
+    `;
+    const row = rows[0];
+    const rawQr = (row?.qrSettings && typeof row.qrSettings === 'object')
+      ? { ...(row.qrSettings as Record<string, any>) }
+      : {};
+    const normQr = getNormalizedQrSettings({ id: tId, qrSettings: rawQr });
+    const nextQr = mutator(rawQr, normQr);
+    await tx.tenant.update({
+      where: { id: tId },
+      data: { qrSettings: nextQr as any }
+    });
+    return nextQr;
+  });
+}
+
 function matchTeamByQrCategory(categoryName: string, teamsDb: { id: string; name: string }[]) {
   if (!categoryName || !teamsDb.length) return null;
   const cleanCat = categoryName.trim().toLowerCase();
@@ -334,12 +379,16 @@ async function sendWorkerPushNotifications(
           bodyText = opts.room ? `${roomLabel}: ${opts.room} — ${trDefect}` : trDefect;
         }
 
+        const workerTargetUrl = subRecord.workerId
+          ? `/worker.html?tenantId=${encodeURIComponent(tenant.id)}&workerId=${encodeURIComponent(subRecord.workerId)}`
+          : `/worker.html?tenantId=${encodeURIComponent(tenant.id)}`;
+
         const payload = JSON.stringify({
           title,
           body: bodyText,
           isRework: Boolean(opts.isRework),
           isQr: Boolean(opts.isQr),
-          url: '/worker.html',
+          url: workerTargetUrl,
           tag: `hcl-task-${Date.now()}`
         });
 
@@ -357,16 +406,13 @@ async function sendWorkerPushNotifications(
     );
 
     if (deadEndpoints.size > 0) {
-      const cleaned = subs.filter((s: any) => !deadEndpoints.has(s?.subscription?.endpoint));
-      await prisma.tenant.update({
-        where: { id: tenant.id },
-        data: {
-          qrSettings: {
-            ...normalizedQr,
-            workerPushSubscriptions: cleaned
-          } as any
-        }
-      });
+      await updateTenantQrSettingsAtomic(tenant.id, (rawQr, freshNorm) => ({
+        ...rawQr,
+        ...freshNorm,
+        workerPushSubscriptions: (freshNorm.workerPushSubscriptions || []).filter(
+          (s: any) => !deadEndpoints.has(s?.subscription?.endpoint)
+        )
+      }));
     }
   } catch (e) {
     console.error('sendWorkerPushNotifications error:', e);
@@ -542,7 +588,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
         worker: t.worker?.name || '',
         team: t.team?.name || '',
         timestamp: t.createdAt.getTime(),
-        dateStr: `${String(t.createdAt.getDate()).padStart(2, '0')}/${String(t.createdAt.getMonth() + 1).padStart(2, '0')}/${t.createdAt.getFullYear()} ${String(t.createdAt.getHours()).padStart(2, '0')}:${String(t.createdAt.getMinutes()).padStart(2, '0')}`,
+        dateStr: formatIsraelDateStr(t.createdAt),
       };
     });
 
@@ -607,7 +653,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
         worker: t.worker?.name || '',
         team: t.team?.name || '',
         timestamp: t.createdAt.getTime(),
-        dateStr: `${String(t.createdAt.getDate()).padStart(2, '0')}/${String(t.createdAt.getMonth() + 1).padStart(2, '0')}/${t.createdAt.getFullYear()} ${String(t.createdAt.getHours()).padStart(2, '0')}:${String(t.createdAt.getMinutes()).padStart(2, '0')}`,
+        dateStr: formatIsraelDateStr(t.createdAt),
       };
     });
 
@@ -661,7 +707,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
         worker: t.worker?.name || '',
         team: t.team?.name || '',
         timestamp: t.createdAt.getTime(),
-        dateStr: `${String(t.createdAt.getDate()).padStart(2, '0')}/${String(t.createdAt.getMonth() + 1).padStart(2, '0')}/${t.createdAt.getFullYear()} ${String(t.createdAt.getHours()).padStart(2, '0')}:${String(t.createdAt.getMinutes()).padStart(2, '0')}`,
+        dateStr: formatIsraelDateStr(t.createdAt),
       };
     });
     return NextResponse.json({ tasks });
@@ -734,6 +780,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       'ADD_PERSONNEL_TASK',
       'GET_WORKER_TASKS',
       'WORKER_MARK_COMPLETED',
+      'SAVE_WORKER_PUSH_SUBSCRIPTION',
       'VERIFY_INSPECTOR',
       'FINISH_DEPT',
       'REQUEST_SALES_CONTACT'
@@ -758,17 +805,20 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       const derivedPin = deriveDefaultInspectorPin(tenant?.id || '');
       const rawPin = raw.inspectorPin ? String(raw.inspectorPin).trim() : '';
 
-      const pinValid = cleanPin && (
-        cleanPin === currentPin ||
-        cleanPin === '2580' ||
-        (!rawPin && cleanPin === derivedPin)
+      const pinValid = Boolean(
+        cleanPin && (
+          cleanPin === currentPin ||
+          (!rawPin && (cleanPin === '2580' || cleanPin === derivedPin))
+        )
       );
 
       if (!pinValid) {
         return {
           ok: false,
           code: 'INVALID_INSPECTOR_PIN',
-          message: 'קוד גישה (PIN) למפקח שגוי. קוד ברירת המחדל הוא 2580, או שניתן לסרוק QR מפאנל הניהול.'
+          message: rawPin
+            ? 'קוד גישה (PIN) למפקח שגוי. פנה למנהל או סרוק קוד QR מעודכן מפאנל הניהול.'
+            : 'קוד גישה (PIN) למפקח שגוי. קוד ברירת המחדל הוא 2580, או שניתן לסרוק QR מפאנל הניהול.'
         };
       }
 
@@ -854,15 +904,11 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     }
 
     if (action === 'RESET_INSPECTOR_DEVICES') {
-      await prisma.tenant.update({
-        where: { id: tenantId },
-        data: {
-          qrSettings: {
-            ...normalizedQr,
-            inspectorDevices: []
-          } as any
-        }
-      });
+      await updateTenantQrSettingsAtomic(tenantId, (rawQr, freshNorm) => ({
+        ...rawQr,
+        ...freshNorm,
+        inspectorDevices: []
+      }));
       return NextResponse.json({ status: 'success', inspectorDevices: [] });
     }
 
@@ -1094,12 +1140,13 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         return NextResponse.json({ error: 'Missing departmentName' }, { status: 400 });
       }
       const cleanName = departmentName.trim();
-      const nextHidden = Array.from(new Set([...(normalizedQr.hiddenQrDepartments || []), cleanName]));
-      const updatedQrSettings = { ...normalizedQr, hiddenQrDepartments: nextHidden };
-
-      await prisma.tenant.update({
-        where: { id: tenantId },
-        data: { qrSettings: updatedQrSettings as any }
+      const savedQr = await updateTenantQrSettingsAtomic(tenantId, (rawQr, freshNorm) => {
+        const nextHidden = Array.from(new Set([...(freshNorm.hiddenQrDepartments || []), cleanName]));
+        return {
+          ...rawQr,
+          ...freshNorm,
+          hiddenQrDepartments: nextHidden
+        };
       });
 
       // Only remove completely orphaned Department rows (0 tasks) — never detach tasks or wipe calendar filter
@@ -1110,7 +1157,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       return NextResponse.json({
         status: 'success',
         deletedCount: deleted.count,
-        qrSettings: updatedQrSettings
+        qrSettings: getNormalizedQrSettings({ id: tenantId, qrSettings: savedQr })
       });
     }
 
@@ -1122,18 +1169,19 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         where: { tenantId },
         select: { name: true }
       });
-      const nextHidden = Array.from(
-        new Set([
-          ...(normalizedQr.hiddenQrDepartments || []),
-          ...existingDepts.map(d => d.name.trim()).filter(Boolean),
-          ...extraNames
-        ])
-      );
-      const updatedQrSettings = { ...normalizedQr, hiddenQrDepartments: nextHidden };
-
-      await prisma.tenant.update({
-        where: { id: tenantId },
-        data: { qrSettings: updatedQrSettings as any }
+      const savedQr = await updateTenantQrSettingsAtomic(tenantId, (rawQr, freshNorm) => {
+        const nextHidden = Array.from(
+          new Set([
+            ...(freshNorm.hiddenQrDepartments || []),
+            ...existingDepts.map(d => d.name.trim()).filter(Boolean),
+            ...extraNames
+          ])
+        );
+        return {
+          ...rawQr,
+          ...freshNorm,
+          hiddenQrDepartments: nextHidden
+        };
       });
 
       // Only remove completely orphaned Department rows (0 tasks) — never detach tasks or wipe calendar filter
@@ -1144,7 +1192,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       return NextResponse.json({
         status: 'success',
         deletedCount: deleted.count,
-        qrSettings: updatedQrSettings
+        qrSettings: getNormalizedQrSettings({ id: tenantId, qrSettings: savedQr })
       });
     }
 
@@ -1289,20 +1337,19 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       }
     }
 
-    // Persist QR duty workers & auto-assign toggle inside tenant.qrSettings
-    const updatedQrSettings = {
-      ...normalizedQr,
+    // Persist QR duty workers & auto-assign toggle inside tenant.qrSettings atomically
+    const updatedQrSettings = await updateTenantQrSettingsAtomic(tenantId, (rawQr, freshNorm) => ({
+      ...rawQr,
+      ...freshNorm,
       qrDutyWorkerIds: savedDutyWorkerIds,
       dutyWorkersByTeam: savedDutyByTeam,
       ...(autoAssignQrToWorker !== undefined ? { autoAssignQrToWorker: Boolean(autoAssignQrToWorker) } : {})
-    };
-
-    await prisma.tenant.update({
-      where: { id: tenantId },
-      data: { qrSettings: updatedQrSettings as any }
-    });
+    }));
     
-    return NextResponse.json({ status: 'success', qrSettings: updatedQrSettings });
+    return NextResponse.json({
+      status: 'success',
+      qrSettings: getNormalizedQrSettings({ id: tenantId, qrSettings: updatedQrSettings })
+    });
   }
 
   if (action === 'SAVE_CATEGORIES') {
@@ -1365,16 +1412,38 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
   }
   
     if (action === 'SAVE_QR_SETTINGS') {
-      const incoming = body.qrSettings || {};
-      const mergedQrSettings = {
-        ...normalizedQr,
-        ...incoming
-      };
-      await prisma.tenant.update({
-        where: { id: tenantId },
-        data: { qrSettings: mergedQrSettings as any }
+      const incoming = (body.qrSettings && typeof body.qrSettings === 'object') ? body.qrSettings : {};
+      const ALLOWED_QR_CONFIG_KEYS = [
+        'mode',
+        'start',
+        'end',
+        'autoAssignQrToWorker',
+        'qrDutyWorkerIds',
+        'dutyWorkersByTeam',
+        'inspectorPin',
+        'requireInspectorPin',
+        'hiddenQrDepartments'
+      ] as const;
+
+      const sanitizedPatch: Record<string, any> = {};
+      for (const key of ALLOWED_QR_CONFIG_KEYS) {
+        if (incoming[key] !== undefined) {
+          sanitizedPatch[key] = incoming[key];
+        }
+      }
+
+      const savedQr = await updateTenantQrSettingsAtomic(tenantId, (rawQr, freshNorm) => ({
+        ...rawQr,
+        ...freshNorm,
+        ...sanitizedPatch,
+        // Always keep device registrations, push subscriptions, and OTP state intact on server
+        inspectorDevices: freshNorm.inspectorDevices,
+        workerPushSubscriptions: freshNorm.workerPushSubscriptions
+      }));
+      return NextResponse.json({
+        status: 'success',
+        qrSettings: getNormalizedQrSettings({ id: tenantId, qrSettings: savedQr })
       });
-      return NextResponse.json({ status: 'success', qrSettings: mergedQrSettings });
     }
 
   if (action === 'SAVE_INTEGRATIONS') {
@@ -1723,7 +1792,12 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
 
   if (action === 'SAVE_WORKER_PUSH_SUBSCRIPTION') {
     const { workerId, lang, subscription } = body;
-    if (!workerId || !subscription || !subscription.endpoint) {
+    if (
+      !workerId ||
+      !subscription ||
+      typeof subscription.endpoint !== 'string' ||
+      !subscription.endpoint.startsWith('https://')
+    ) {
       return NextResponse.json({ error: 'Invalid subscription payload' }, { status: 400 });
     }
     const worker = await prisma.user.findUnique({ where: { id: workerId } });
@@ -1731,27 +1805,23 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       return NextResponse.json({ error: 'Worker not found' }, { status: 404 });
     }
 
-    const existingSubs: any[] = Array.isArray(normalizedQr.workerPushSubscriptions)
-      ? [...normalizedQr.workerPushSubscriptions]
-      : [];
-    const filtered = existingSubs.filter((s: any) => s?.subscription?.endpoint !== subscription.endpoint);
-    filtered.push({
-      workerId: worker.id,
-      teamId: worker.teamId || null,
-      lang: ['he', 'ru', 'ar', 'en'].includes(lang) ? lang : 'he',
-      subscription,
-      updatedAt: new Date().toISOString()
-    });
-    const capped = filtered.slice(-100);
-
-    await prisma.tenant.update({
-      where: { id: tenantId },
-      data: {
-        qrSettings: {
-          ...normalizedQr,
-          workerPushSubscriptions: capped
-        } as any
-      }
+    await updateTenantQrSettingsAtomic(tenantId, (rawQr, freshNorm) => {
+      const existingSubs: any[] = Array.isArray(freshNorm.workerPushSubscriptions)
+        ? [...freshNorm.workerPushSubscriptions]
+        : [];
+      const filtered = existingSubs.filter((s: any) => s?.subscription?.endpoint !== subscription.endpoint);
+      filtered.push({
+        workerId: worker.id,
+        teamId: worker.teamId || null,
+        lang: ['he', 'ru', 'ar', 'en'].includes(lang) ? lang : 'he',
+        subscription,
+        updatedAt: new Date().toISOString()
+      });
+      return {
+        ...rawQr,
+        ...freshNorm,
+        workerPushSubscriptions: filtered.slice(-100)
+      };
     });
 
     return NextResponse.json({ status: 'success' });
@@ -1999,7 +2069,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         status: t.status === 'NEW' ? 'פתוח' : (t.status === 'IN_PROGRESS' ? 'בעבודה' : (t.status === 'CLOSED' ? 'סגור' : 'הושלם')),
         worker: t.worker?.name || '',
         team: t.team?.name || '',
-        dateStr: `${String(t.createdAt.getDate()).padStart(2, '0')}/${String(t.createdAt.getMonth() + 1).padStart(2, '0')}/${t.createdAt.getFullYear()} ${String(t.createdAt.getHours()).padStart(2, '0')}:${String(t.createdAt.getMinutes()).padStart(2, '0')}`,
+        dateStr: formatIsraelDateStr(t.createdAt),
       };
     });
     return NextResponse.json({ status: 'success', tasks });
