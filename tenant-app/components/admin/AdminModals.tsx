@@ -508,7 +508,7 @@ export function AdminModals({
         subtitle="יצירת קוד QR לדיווח תקלות מהשטח והגדרת שעות פעילות"
         icon="fa-qrcode"
         iconVariant="blue"
-        size="md"
+        size="lg"
         footer={
           <Button variant="outline" className="w-full h-11 rounded-xl font-bold" onClick={() => setWorkerQrModalOpen(false)}>
             סגור
@@ -533,9 +533,10 @@ export function AdminModals({
             </div>
             <div className="flex items-center gap-2">
               <Select 
-                className="flex-1 h-11 bg-gray-50 font-bold"
+                className="flex-1 min-w-0 h-11 bg-gray-50 font-bold"
                 value={qrDept}
                 onChange={(e) => setQrDept(e.target.value)}
+                title={qrDept && qrDept !== 'custom' ? qrDept : "כללי (ללא מחלקה)"}
               >
                 <option value="">-- כללי (ללא מחלקה) --</option>
                 {combinedDeptOptions.map(d => (
@@ -1191,11 +1192,22 @@ export function AdminModals({
                         </body></html>
                       `);
                     }}><i className="fas fa-qrcode ml-1.5"></i>QR עובד</Button>
-                    <Button variant="danger" className="p-2 h-auto" onClick={() => {
-                      const newW = [...workers];
-                      newW.splice(idx, 1);
-                      setWorkers(newW);
-                    }}><i className="fas fa-trash-alt"></i></Button>
+                    <Button
+                      variant="danger"
+                      className="p-2 h-auto"
+                      title="מחק עובד"
+                      onClick={() => {
+                        const runRemove = () => {
+                          setWorkers(workers.filter((_, i) => i !== idx));
+                        };
+                        const msg = `האם אתה בטוח שברצונך למחוק את העובד "${w.name || 'עובד זה'}" מרשימת העובדים? (המחיקה תישמר סופית בלחיצה על "שמור שינויים")`;
+                        if (confirmAction) {
+                          confirmAction(msg, runRemove, { variant: "danger", confirmLabel: "מחק עובד" });
+                        } else if (window.confirm(msg)) {
+                          runRemove();
+                        }
+                      }}
+                    ><i className="fas fa-trash-alt"></i></Button>
                   </div>
                 </div>
               </div>
@@ -1295,9 +1307,15 @@ export function AdminModals({
                 </div>
                 {t.name !== 'QR' && t.name !== 'כללי' && (
                   <Button variant="danger" className="p-2 h-auto" onClick={() => {
-                    const newT = [...teams];
-                    newT.splice(idx, 1);
-                    setTeams(newT);
+                    const runRemoveTeam = () => {
+                      setTeams(teams.filter((_, i) => i !== idx));
+                    };
+                    const msg = `האם אתה בטוח שברצונך למחוק את הצוות "${t.name}"? (משימות משויכות יעברו לללא צוות בעת השמירה)`;
+                    if (confirmAction) {
+                      confirmAction(msg, runRemoveTeam, { variant: "danger", confirmLabel: "מחק צוות" });
+                    } else if (window.confirm(msg)) {
+                      runRemoveTeam();
+                    }
                   }} title="מחק צוות"><i className="fas fa-trash-alt"></i></Button>
                 )}
               </div>
@@ -1380,16 +1398,29 @@ export function AdminModals({
                   onClick={() => setActiveConfigArea(area)}
                 >
                   {area !== 'כללי' ? (
-                    <button className="text-red-500 hover:text-red-700 p-1" onClick={(e) => {
-                      e.stopPropagation();
-                      const newC = {...categories};
-                      delete newC[area];
-                      setCategories(newC);
-                      if (activeConfigArea === area) {
-                        const remKeys = Object.keys(newC);
-                        setActiveConfigArea(remKeys.length > 0 ? remKeys[0] : null);
-                      }
-                    }}>
+                    <button
+                      type="button"
+                      className="text-red-500 hover:text-red-700 p-1"
+                      title="מחק אזור"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        const runRemoveArea = () => {
+                          const newC = {...categories};
+                          delete newC[area];
+                          setCategories(newC);
+                          if (activeConfigArea === area) {
+                            const remKeys = Object.keys(newC);
+                            setActiveConfigArea(remKeys.length > 0 ? remKeys[0] : null);
+                          }
+                        };
+                        const msg = `האם למחוק את האזור "${area}" ואת כל המערכות שבתוכו?`;
+                        if (confirmAction) {
+                          confirmAction(msg, runRemoveArea, { variant: "danger", confirmLabel: "מחק אזור" });
+                        } else if (window.confirm(msg)) {
+                          runRemoveArea();
+                        }
+                      }}
+                    >
                       <i className="fas fa-trash-alt"></i>
                     </button>
                   ) : <div className="w-6"></div>}

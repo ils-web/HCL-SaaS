@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getGlobalConfig } from '@/app/api/superadmin/route';
 import { jwtVerify } from 'jose';
@@ -232,7 +232,7 @@ async function verifyImageUrlReachable(url: string): Promise<boolean> {
   try {
     const check = await fetch(url, {
       method: 'HEAD',
-      signal: AbortSignal.timeout(2500)
+      signal: AbortSignal.timeout(1200)
     });
     return check.ok;
   } catch {
@@ -246,29 +246,23 @@ async function uploadToImgBB(base64Str: string): Promise<string | null> {
   const b64Data = base64Str.includes(',') ? base64Str.split(',')[1] : base64Str;
   const fallbackDataUri = base64Str.startsWith('data:') ? base64Str : `data:image/jpeg;base64,${b64Data}`;
 
-  // 1. Primary Host: Imgur (fast CDN, verify link before saving)
-  try {
+  const tryImgur = async (): Promise<string> => {
     const imgurForm = new URLSearchParams();
     imgurForm.append('image', b64Data);
     const res = await fetch('https://api.imgur.com/3/image', {
       method: 'POST',
       headers: { 'Authorization': 'Client-ID 546c25a59c58ad7' },
       body: imgurForm,
-      signal: AbortSignal.timeout(4500)
+      signal: AbortSignal.timeout(2500)
     });
-    if (res.ok) {
-      const result = await res.json();
-      const link = result?.data?.link;
-      if (link && (await verifyImageUrlReachable(link))) {
-        return link;
-      }
-    }
-  } catch (e) {
-    console.error('Imgur upload error:', e);
-  }
+    if (!res.ok) throw new Error('Imgur non-ok');
+    const result = await res.json();
+    const link = result?.data?.link;
+    if (link && (await verifyImageUrlReachable(link))) return link;
+    throw new Error('Imgur unreachable');
+  };
 
-  // 2. Secondary Host: freeimage.host (ONLY accept if HEAD confirms 200 OK — iili.io sometimes returns 404 for newly uploaded URLs)
-  try {
+  const tryFreeimage = async (): Promise<string> => {
     const form = new URLSearchParams();
     form.append('key', '6d207e02198a847aa98d0a2a901485a5');
     form.append('action', 'upload');
@@ -277,21 +271,21 @@ async function uploadToImgBB(base64Str: string): Promise<string | null> {
     const res = await fetch('https://freeimage.host/api/1/upload', {
       method: 'POST',
       body: form,
-      signal: AbortSignal.timeout(4500)
+      signal: AbortSignal.timeout(2500)
     });
-    if (res.ok) {
-      const result = await res.json();
-      const url = result?.image?.url;
-      if (url && (await verifyImageUrlReachable(url))) {
-        return url;
-      }
-    }
-  } catch (e) {
-    console.error('freeimage.host upload error:', e);
-  }
+    if (!res.ok) throw new Error('freeimage non-ok');
+    const result = await res.json();
+    const url = result?.image?.url;
+    if (url && (await verifyImageUrlReachable(url))) return url;
+    throw new Error('freeimage unreachable');
+  };
 
-  // 3. Guaranteed Fallback: Preserve compressed Data URI directly in DB so photos are NEVER lost
-  return fallbackDataUri;
+  try {
+    return await Promise.any([tryImgur(), tryFreeimage()]);
+  } catch {
+    // Guaranteed Fallback: Preserve compressed Data URI directly in DB so photos are NEVER lost
+    return fallbackDataUri;
+  }
 }
 
 async function sendTelegram(text: string, customBotToken?: string | null, customChatId?: string | null) {
@@ -303,7 +297,7 @@ async function sendTelegram(text: string, customBotToken?: string | null, custom
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'Markdown' }),
-      signal: AbortSignal.timeout(4000)
+      signal: AbortSignal.timeout(3000)
     });
     // Fallback to plain text if Markdown failed due to unescaped special characters (_, *, [)
     if (!res.ok) {
@@ -311,11 +305,25 @@ async function sendTelegram(text: string, customBotToken?: string | null, custom
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: text.replace(/[*_`]/g, '') }),
-        signal: AbortSignal.timeout(4000)
+        signal: AbortSignal.timeout(3000)
       });
     }
   } catch (e) {
     console.error('Telegram error:', e);
+  }
+}
+
+function runInBackground(fn: () => Promise<void>) {
+  try {
+    after(async () => {
+      try {
+        await fn();
+      } catch (err) {
+        console.error('Background task error:', err);
+      }
+    });
+  } catch {
+    fn().catch((err) => console.error('Background fallback error:', err));
   }
 }
 
@@ -410,7 +418,8 @@ async function sendWorkerPushNotifications(
         try {
           await webpush.sendNotification(subRecord.subscription, payload, {
             TTL: 86400,
-            urgency: 'high'
+            urgency: 'high',
+            timeout: 3500
           });
         } catch (pushErr: any) {
           if (pushErr?.statusCode === 404 || pushErr?.statusCode === 410) {
@@ -565,7 +574,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
         status: 304,
         headers: {
           ETag: etag,
-          'Cache-Control': 'no-cache'
+          'Cache-Control': 'no-store, no-cache, must-revalidate'
         }
       });
     }
@@ -633,7 +642,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
       {
         headers: {
           ETag: etag,
-          'Cache-Control': 'no-cache'
+          'Cache-Control': 'no-store, no-cache, must-revalidate'
         }
       }
     );
@@ -701,15 +710,7 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
     });
 
     const filteredTasks = tasks.filter(t => !t.defect.includes('הכל תקין'));
-    return NextResponse.json(
-      { tasks: filteredTasks },
-      {
-        headers: {
-          ETag: etag,
-          'Cache-Control': 'no-cache'
-        }
-      }
-    );
+    return NextResponse.json({ tasks: filteredTasks });
   }
 
   if (action === 'GET_ALL_TASKS') {
@@ -1139,17 +1140,19 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     }
     message += `💬 *הערות:* ${translatedComment || "-"}\n`;
     if (finalPhotoUrl) message += `\n 📷 [תמונה מצורפת](<${finalPhotoUrl}>)`;
-    await Promise.all([
-      sendTelegram(message, tenant.telegramBotToken, tenant.telegramChatId),
-      assignedWorker
-        ? sendWorkerPushNotifications(tenant, {
-            workerIds: [assignedWorker.id],
-            room: String(room || 'כללי'),
-            defect: sysName,
-            isQr: true
-          })
-        : Promise.resolve()
-    ]);
+    runInBackground(async () => {
+      await Promise.allSettled([
+        sendTelegram(message, tenant.telegramBotToken, tenant.telegramChatId),
+        assignedWorker
+          ? sendWorkerPushNotifications(tenant, {
+              workerIds: [assignedWorker.id],
+              room: String(room || 'כללי'),
+              defect: sysName,
+              isQr: true
+            })
+          : Promise.resolve()
+      ]);
+    });
 
     return NextResponse.json({ status: 'success', assignedWorker: assignedWorker?.name || null });
   }
@@ -1261,6 +1264,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         data: {
           status: 'CLOSED',
           lastWarnedAt: new Date(),
+          updatedAt: new Date(),
           photoUrl: null,
           afterPhotoUrl: null
         }
@@ -1274,7 +1278,8 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         },
         data: {
           status: 'COMPLETED',
-          lastWarnedAt: new Date()
+          lastWarnedAt: new Date(),
+          updatedAt: new Date()
         }
       });
       return NextResponse.json({ status: 'success', closedCount: closed.count });
@@ -1287,7 +1292,9 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     }
     const { reportText } = body;
     if (reportText) {
-      await sendTelegram(reportText, tenant.telegramBotToken, tenant.telegramChatId);
+      runInBackground(async () => {
+        await sendTelegram(reportText, tenant.telegramBotToken, tenant.telegramChatId);
+      });
     }
     return NextResponse.json({ status: 'success' });
   }
@@ -1337,6 +1344,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     
     // Find existing workers
     const currentWorkers = await prisma.user.findMany({ where: { tenantId, role: 'WORKER' }});
+    const prevWorkerById = new Map(currentWorkers.map(w => [w.id, w]));
     
     // Keep a set of IDs/Names we are keeping
     const keepingIds = new Set(workersList.filter(w => w.id).map(w => w.id));
@@ -1345,7 +1353,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     // For any current worker not in the new list, remove tasks assignment and delete
     for (const cw of currentWorkers) {
       if (!keepingIds.has(cw.id) && !keepingNames.has(cw.name)) {
-        await prisma.task.updateMany({ where: { workerId: cw.id }, data: { workerId: null } });
+        await prisma.task.updateMany({ where: { workerId: cw.id }, data: { workerId: null, updatedAt: new Date() } });
         await prisma.user.delete({ where: { id: cw.id } });
       }
     }
@@ -1360,11 +1368,18 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
 
       if (wData.id) {
         // Update existing
+        const prev = prevWorkerById.get(wData.id);
         const updated = await prisma.user.update({
           where: { id: wData.id },
           data: { name: wData.name, teamId: resolvedTeamId }
         });
         savedWorkerId = updated.id;
+        if (prev && prev.name !== wData.name) {
+          await prisma.task.updateMany({
+            where: { tenantId, workerId: updated.id, status: { in: ['NEW', 'IN_PROGRESS', 'COMPLETED'] } },
+            data: { updatedAt: new Date() }
+          });
+        }
       } else {
         // Find by name just in case
         const ext = await prisma.user.findFirst({ where: { tenantId, name: wData.name, role: 'WORKER' }});
@@ -1519,7 +1534,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     if (ids.length > 0) {
       await prisma.task.updateMany({
         where: { tenantId, id: { in: ids } },
-        data: { status: 'NEW', workerId: null, isSentToApp: false }
+        data: { status: 'NEW', workerId: null, isSentToApp: false, updatedAt: new Date() }
       });
     }
     return NextResponse.json({ status: 'success' });
@@ -1564,7 +1579,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       if (taskIds.length > 0) {
         await prisma.task.updateMany({
           where: { tenantId, id: { in: taskIds } },
-          data: { status: 'CLOSED', photoUrl: null, afterPhotoUrl: null }
+          data: { status: 'CLOSED', photoUrl: null, afterPhotoUrl: null, updatedAt: new Date() }
         });
       }
       return NextResponse.json({ status: 'success' });
@@ -1606,7 +1621,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     if (ids.length > 0) {
       await prisma.task.updateMany({
         where: { tenantId, id: { in: ids } },
-        data: { status: 'IN_PROGRESS', workerId }
+        data: { status: 'IN_PROGRESS', workerId, updatedAt: new Date() }
       });
     }
     return NextResponse.json({ status: 'success' });
@@ -2054,10 +2069,13 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     });
 
     if (workerRecord) {
-      await sendWorkerPushNotifications(tenant, {
-        workerIds: [workerRecord.id],
-        room: String(room || 'כללי').trim(),
-        defect: rawDefect
+      const targetWorkerId = workerRecord.id;
+      runInBackground(async () => {
+        await sendWorkerPushNotifications(tenant, {
+          workerIds: [targetWorkerId],
+          room: String(room || 'כללי').trim(),
+          defect: rawDefect
+        });
       });
     }
 
@@ -2108,11 +2126,13 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
         }
       });
       if (targetWorkerId) {
-        await sendWorkerPushNotifications(tenant, {
-          workerIds: [targetWorkerId],
-          room: dbTask.room,
-          defect: dbTask.system?.name || dbTask.customDefectName || 'משימה',
-          isRework: true
+        runInBackground(async () => {
+          await sendWorkerPushNotifications(tenant, {
+            workerIds: [targetWorkerId],
+            room: dbTask.room,
+            defect: dbTask.system?.name || dbTask.customDefectName || 'משימה',
+            isRework: true
+          });
         });
       }
     }
@@ -2138,6 +2158,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       data: { 
         isSentToApp: true,
         status: 'IN_PROGRESS',
+        updatedAt: new Date(),
         ...(workerId ? { workerId } : {})
       }
     });
@@ -2150,12 +2171,14 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     const notifyTeamIds = Array.from(new Set(affectedTasks.map(t => t.teamId).filter(Boolean))) as string[];
     const firstTask = affectedTasks[0];
 
-    await sendWorkerPushNotifications(tenant, {
-      workerIds: notifyWorkerIds,
-      teamIds: notifyTeamIds,
-      room: firstTask?.room,
-      defect: firstTask?.system?.name || firstTask?.customDefectName || 'משימה חדשה',
-      count: affectedTasks.length
+    runInBackground(async () => {
+      await sendWorkerPushNotifications(tenant, {
+        workerIds: notifyWorkerIds,
+        teamIds: notifyTeamIds,
+        room: firstTask?.room,
+        defect: firstTask?.system?.name || firstTask?.customDefectName || 'משימה חדשה',
+        count: affectedTasks.length
+      });
     });
 
     return NextResponse.json({ status: 'success' });

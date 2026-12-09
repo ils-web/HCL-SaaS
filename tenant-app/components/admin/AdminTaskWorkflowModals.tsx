@@ -424,8 +424,8 @@ export function AdminTaskWorkflowModals({
       >
         <div className="space-y-4 text-right" dir="rtl" onPaste={handlePastePhoto}>
           {/* Department & Room Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="sm:col-span-3 min-w-0">
               <div className="flex justify-between items-center mb-1">
                 <label className="text-xs font-bold text-gray-700">מחלקה / אגף:</label>
                 {activeDepts.length > 0 && (
@@ -442,6 +442,7 @@ export function AdminTaskWorkflowModals({
                 <Select
                   value={selectedDept}
                   onChange={e => setSelectedDept(e.target.value)}
+                  title={selectedDept}
                   className="w-full h-10"
                 >
                   {activeDepts.map(d => (
@@ -458,7 +459,7 @@ export function AdminTaskWorkflowModals({
               )}
             </div>
 
-            <div>
+            <div className="sm:col-span-2 min-w-0">
               <label className="block text-xs font-bold text-gray-700 mb-1">חדר / מיקום מדויק:</label>
               <Input
                 placeholder="לדוגמה: 204 / לובי כניסה / מטבח"

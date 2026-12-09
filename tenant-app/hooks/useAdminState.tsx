@@ -11,10 +11,10 @@ const etagResponseCache = new Map<string, { etag: string; data: any }>()
 
 const fetcher = async (url: string) => {
   const cached = etagResponseCache.get(url)
-  const res = await fetch(
-    url,
-    cached?.etag ? { headers: { 'If-None-Match': cached.etag } } : undefined
-  )
+  const res = await fetch(url, {
+    cache: 'no-store',
+    ...(cached?.etag ? { headers: { 'If-None-Match': cached.etag } } : {})
+  })
   if (res.status === 304 && cached) {
     return cached.data
   }
@@ -66,11 +66,11 @@ export function useAdminState() {
     tenantId ? `/api/${tenantId}?action=getOpenTasks` : null, 
     fetcher, 
     { 
-      refreshInterval: 5000,
+      refreshInterval: 3000,
       refreshWhenHidden: false,
       revalidateOnFocus: true,
       revalidateOnReconnect: true,
-      dedupingInterval: 2500,
+      dedupingInterval: 1000,
       keepPreviousData: true,
       onErrorRetry: (error: any, key, config, revalidate, { retryCount }) => {
         // If 401 Unauthorized, session expired
@@ -432,9 +432,10 @@ export function useAdminState() {
     setLoadingLocal(true)
 
     try {
+      etagResponseCache.delete(`/api/${tId}?action=getOpenTasks`)
       mutateTasks()
       // Load settings
-      const settingsRes = await fetch(`/api/${tId}?action=getSettings`)
+      const settingsRes = await fetch(`/api/${tId}?action=getSettings`, { cache: 'no-store' })
       const settingsData = await settingsRes.json()
       if (settingsData.workers) {
         setWorkers(settingsData.workers)

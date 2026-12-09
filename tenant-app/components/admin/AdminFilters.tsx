@@ -70,11 +70,12 @@ export function AdminFilters({
 
         {/* Left Side: Filters */}
         <div className="flex flex-wrap lg:flex-nowrap gap-2.5 items-center w-full lg:w-auto justify-center lg:justify-end" dir="rtl">
-          <div className="w-44 xl:w-52 z-30 flex items-center gap-1.5">
-            <label className="text-xs font-bold text-gray-700 whitespace-nowrap">מחלקה:</label>
+          <div className="w-full sm:w-72 md:w-80 xl:w-96 min-w-[260px] flex-1 lg:flex-initial z-30 flex items-center gap-2">
+            <label className="text-xs font-bold text-gray-700 whitespace-nowrap shrink-0">מחלקה:</label>
             <Select 
               value={filterDept}
               onChange={(e) => setFilterDept(e.target.value)}
+              title={filterDept === "ALL" ? "כל המחלקות" : filterDept}
               className="w-full h-10 rounded-xl border-gray-300 font-medium text-sm"
               dir="rtl"
             >

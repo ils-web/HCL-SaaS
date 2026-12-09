@@ -971,16 +971,16 @@
 
             await fetchTasks(true);
 
-            // Poll every 10s when visible, and every 20s even in background so open tabs never miss tasks
+            // Poll every 4s when visible, and every 12s even in background so open tabs never miss tasks
             let bgTick = 0;
             pollingInterval = setInterval(() => {
                 if (document.visibilityState === 'visible') {
                     fetchTasks(false);
                 } else {
                     bgTick++;
-                    if (bgTick % 2 === 0) fetchTasks(false);
+                    if (bgTick % 3 === 0) fetchTasks(false);
                 }
-            }, 10000);
+            }, 4000);
 
             document.addEventListener('visibilitychange', () => {
                 if (document.visibilityState === 'visible') {
@@ -988,6 +988,7 @@
                     fetchTasks(false);
                 }
             });
+            window.addEventListener('focus', () => fetchTasks(false));
             window.addEventListener('online', async () => {
                 await flushOfflineQueue(true);
                 fetchTasks(false);
@@ -1011,6 +1012,7 @@
                 const timeoutId = setTimeout(() => controller.abort(), 15000);
                 const res = await fetch(API_URL, {
                     method: 'POST',
+                    cache: 'no-store',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         action: 'GET_WORKER_TASKS',
