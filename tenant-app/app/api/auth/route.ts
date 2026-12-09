@@ -2,9 +2,19 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { SignJWT } from 'jose';
 import { getJwtSecret, verifySuperadminCredentials } from '@/lib/superadminAuth';
+import { hashPassword, isPasswordHashed, verifyPassword } from '@/lib/passwordHash';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
+    const rl = checkRateLimit(`login:${getClientIp(req)}`, 25, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: `יותר מדי ניסיונות התחברות. נסה שוב בעוד ${rl.retryAfterSec} שניות.` },
+        { status: 429 }
+      );
+    }
+
     const { email, password } = await req.json();
 
     if (!email || !password) {
@@ -24,12 +34,22 @@ export async function POST(req: Request) {
     } else {
       const user = await prisma.user.findUnique({ where: { email } });
 
-      if (!user || user.password !== password) {
+      if (!user || !verifyPassword(String(password), user.password)) {
         return NextResponse.json({ error: 'Invalid credentials' }, { status: 401 });
       }
 
       if (user.role !== 'ADMIN' && user.role !== 'SUPERADMIN') {
         return NextResponse.json({ error: 'Access denied. Admin role required.' }, { status: 403 });
+      }
+
+      // Zero-downtime transparent password hash upgrade for legacy plaintext users
+      if (user.password && !isPasswordHashed(user.password)) {
+        prisma.user
+          .update({
+            where: { id: user.id },
+            data: { password: hashPassword(String(password)) }
+          })
+          .catch(() => {});
       }
 
       userRole = user.role;

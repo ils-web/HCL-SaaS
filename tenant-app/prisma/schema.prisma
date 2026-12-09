@@ -127,6 +127,7 @@ model Task {
   updatedAt        DateTime    @updatedAt
   isSentToApp      Boolean     @default(false)
   lastWarnedAt     DateTime?
+  translations     Json?
   area             Area?       @relation(fields: [areaId], references: [id])
   department       Department? @relation(fields: [departmentId], references: [id])
   system           System?     @relation(fields: [systemId], references: [id])

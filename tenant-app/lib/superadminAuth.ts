@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { jwtVerify } from 'jose';
+import { verifyPassword } from '@/lib/passwordHash';
 
 export interface SuperadminRecoveryOtp {
   code: string;
@@ -115,7 +116,7 @@ export async function verifySuperadminCredentials(inputUser: string, inputPasswo
   const usernameOk =
     normalizedInput === effectiveUsername.toLowerCase() ||
     normalizedInput === 'superadmin';
-  const passwordOk = String(inputPassword || '') === effectivePassword;
+  const passwordOk = verifyPassword(String(inputPassword || ''), effectivePassword);
   return Boolean(usernameOk && passwordOk);
 }
 
@@ -133,7 +134,7 @@ export async function verifySuperadminToken(req: Request): Promise<boolean> {
   if (!token) return false;
 
   const { effectivePassword } = await getEffectiveSuperadminCredentials();
-  if (token === effectivePassword || (process.env.NODE_ENV !== 'production' && token === 'super123')) {
+  if (verifyPassword(token, effectivePassword) || (process.env.NODE_ENV !== 'production' && token === 'super123')) {
     return true;
   }
 

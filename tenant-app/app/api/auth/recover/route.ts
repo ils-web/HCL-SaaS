@@ -6,6 +6,8 @@ import {
   sendTelegramMessage,
   updateSuperadminAuthConfig
 } from '@/lib/superadminAuth';
+import { hashPassword } from '@/lib/passwordHash';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
@@ -16,6 +18,13 @@ export async function POST(req: Request) {
     const { action } = body;
 
     if (action === 'REQUEST_RECOVERY') {
+      const rl = checkRateLimit(`rec_req:${getClientIp(req)}`, 10, 10 * 60 * 1000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: `יותר מדי בקשות שחזור. נסה שוב בעוד ${rl.retryAfterSec} שניות.` },
+          { status: 429 }
+        );
+      }
       const identifier = String(body.identifier || '').trim();
       const mode = body.mode === 'superadmin' ? 'superadmin' : 'auto';
       const {
@@ -178,6 +187,13 @@ export async function POST(req: Request) {
     }
 
     if (action === 'VERIFY_OTP_AND_RESET') {
+      const rl = checkRateLimit(`rec_ver:${getClientIp(req)}`, 15, 10 * 60 * 1000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: `יותר מדי ניסיונות. נסה שוב בעוד ${rl.retryAfterSec} שניות.` },
+          { status: 429 }
+        );
+      }
       const targetType = body.targetType === 'superadmin' ? 'superadmin' : 'tenant';
       const newPassword = String(body.newPassword || '').trim();
       const otp = String(body.otp || '').trim();
@@ -217,7 +233,7 @@ export async function POST(req: Request) {
         }
 
         await updateSuperadminAuthConfig({
-          password: newPassword,
+          password: hashPassword(newPassword),
           recoveryOtp: null
         });
 
@@ -274,7 +290,7 @@ export async function POST(req: Request) {
 
       const updatedUser = await prisma.user.update({
         where: { id: savedOtp.adminUserId },
-        data: { password: newPassword }
+        data: { password: hashPassword(newPassword) }
       });
 
       const nextQr = { ...currentQr };

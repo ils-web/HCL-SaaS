@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getGlobalConfig } from '@/app/api/superadmin/route';
 import { jwtVerify } from 'jose';
 import * as webpush from 'web-push';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -99,6 +100,20 @@ function formatIsraelDateStr(date: Date): string {
   }
   const hour = map.hour === '24' ? '00' : (map.hour || '00');
   return `${map.day}/${map.month}/${map.year} ${hour}:${map.minute}`;
+}
+
+async function findOrCreateDepartmentAtomic(tenantId: string, rawName: string) {
+  const cleanName = (rawName || 'כללי').trim() || 'כללי';
+  const existing = await prisma.department.findFirst({ where: { tenantId, name: cleanName } });
+  if (existing) return existing;
+
+  return prisma.$transaction(async (tx) => {
+    const lockKey = `dept:${tenantId}:${cleanName}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+    const recheck = await tx.department.findFirst({ where: { tenantId, name: cleanName } });
+    if (recheck) return recheck;
+    return tx.department.create({ data: { tenantId, name: cleanName } });
+  });
 }
 
 async function updateTenantQrSettingsAtomic(
@@ -535,6 +550,26 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
   }
 
   if (action === 'getOpenTasks') {
+    // Ultra-fast ETag check avoids full query + payload serialization when nothing changed
+    const openAgg = await prisma.task.aggregate({
+      where: {
+        tenantId,
+        status: { in: ['NEW', 'IN_PROGRESS', 'COMPLETED'] }
+      },
+      _count: { _all: true },
+      _max: { updatedAt: true }
+    });
+    const etag = `"open-${openAgg._count._all}-${openAgg._max.updatedAt ? openAgg._max.updatedAt.getTime() : 0}"`;
+    if (request.headers.get('if-none-match') === etag) {
+      return new NextResponse(null, {
+        status: 304,
+        headers: {
+          ETag: etag,
+          'Cache-Control': 'no-cache'
+        }
+      });
+    }
+
     const tasksDb = await prisma.task.findMany({
       where: { 
         tenantId,
@@ -593,7 +628,15 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
     });
 
     const filteredTasks = tasks.filter(t => !t.defect.includes('הכל תקין'));
-    return NextResponse.json({ tasks: filteredTasks });
+    return NextResponse.json(
+      { tasks: filteredTasks },
+      {
+        headers: {
+          ETag: etag,
+          'Cache-Control': 'no-cache'
+        }
+      }
+    );
   }
 
   if (action === 'getReports') {
@@ -658,7 +701,15 @@ export async function GET(request: Request, props: { params: Promise<{ tenantId:
     });
 
     const filteredTasks = tasks.filter(t => !t.defect.includes('הכל תקין'));
-    return NextResponse.json({ tasks: filteredTasks });
+    return NextResponse.json(
+      { tasks: filteredTasks },
+      {
+        headers: {
+          ETag: etag,
+          'Cache-Control': 'no-cache'
+        }
+      }
+    );
   }
 
   if (action === 'GET_ALL_TASKS') {
@@ -929,11 +980,8 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
 
     const { inspector, department, room, items } = body;
     
-    // Auto-create/find Department
-    let dept = await prisma.department.findFirst({ where: { tenantId, name: department } });
-    if (!dept) {
-      dept = await prisma.department.create({ data: { tenantId, name: department } });
-    }
+    // Atomically find or create Department without creating race-condition duplicates
+    const dept = await findOrCreateDepartmentAtomic(tenantId, department || 'כללי');
 
     if (items.length === 0) {
       // Create a dummy task for "All Good" so the dot appears in the calendar
@@ -995,6 +1043,14 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
   }
 
   if (action === 'ADD_PERSONNEL_TASK') {
+    const rl = checkRateLimit(`qr:${getClientIp(request)}:${tenantId}`, 30, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: 'RATE_LIMITED', message: `נא להמתין ${rl.retryAfterSec} שניות לפני שליחת פנייה נוספת.` },
+        { status: 429 }
+      );
+    }
+
     if (tenant.status === 'TRIAL') {
       const taskCount = await prisma.task.count({ where: { tenantId } });
       if (taskCount >= 5) {
@@ -1005,18 +1061,15 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     const realDeptName = (department && department !== "Unknown" && department !== "לא ידוע") ? department : "כללי";
     const sysName = defect || sheetName || 'אחר';
 
-    // Run translation, image upload, and DB lookups in parallel
-    const [translatedComment, finalPhotoUrl, existingDept, sys, existingTeamsDb, workersDb] = await Promise.all([
+    // Run translation, image upload, atomic dept lookup, and DB lookups in parallel
+    const [translatedComment, finalPhotoUrl, dept, sys, existingTeamsDb, workersDb] = await Promise.all([
       comment ? translateCached(comment, 'he') : Promise.resolve(''),
       photoBase64 ? uploadToImgBB(photoBase64) : Promise.resolve(null),
-      prisma.department.findFirst({ where: { tenantId, name: realDeptName } }),
+      findOrCreateDepartmentAtomic(tenantId, realDeptName),
       prisma.system.findFirst({ where: { tenantId, name: sysName } }),
       prisma.team.findMany({ where: { tenantId } }),
       prisma.user.findMany({ where: { tenantId, role: 'WORKER' } })
     ]);
-
-    let dept = existingDept;
-    if (!dept) dept = await prisma.department.create({ data: { tenantId, name: realDeptName } });
     
     let teamsDb = existingTeamsDb;
     let qrTeam = teamsDb.find(t => t.name === 'QR') || null;
@@ -1634,6 +1687,30 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     }
 
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    // Delta SyncKey check: skip heavy JOIN queries & translations when worker's tasks haven't changed
+    const [activeAgg, doneAgg] = await Promise.all([
+      prisma.task.aggregate({
+        where: whereClause,
+        _count: { _all: true },
+        _max: { updatedAt: true }
+      }),
+      prisma.task.aggregate({
+        where: {
+          tenantId,
+          workerId: worker.id,
+          status: { in: ['COMPLETED', 'CLOSED'] },
+          updatedAt: { gte: twentyFourHoursAgo }
+        },
+        _count: { _all: true },
+        _max: { updatedAt: true }
+      })
+    ]);
+
+    const syncKey = `${targetLang}|${worker.name}|${worker.team?.name || ''}|${activeAgg._count._all}:${activeAgg._max.updatedAt ? activeAgg._max.updatedAt.getTime() : 0}|${doneAgg._count._all}:${doneAgg._max.updatedAt ? doneAgg._max.updatedAt.getTime() : 0}`;
+    if (body.lastSyncKey && body.lastSyncKey === syncKey) {
+      return NextResponse.json({ status: 'unchanged', syncKey });
+    }
+
     const [tasksDb, completedTodayDb] = await Promise.all([
       prisma.task.findMany({
         where: whereClause,
@@ -1725,30 +1802,48 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       const origReworkNote = reworkLines.join('\n');
       const origGeneralNotes = generalLines.join('\n');
 
-      // 3. Translate all fields into the worker's browser language in parallel (skip network calls when targetLang is Hebrew and text is already Hebrew)
-      const [
-        trDept,
-        trRoom,
-        trArea,
-        trSystem,
-        trCustomDefect,
-        trDefect,
-        trGeneralNotes,
-        trReworkNote,
-        trInspector
-      ] = targetLang === 'he'
-        ? [
-            origDept,
-            origRoom,
-            origArea,
-            origSystem,
-            origCustomDefect,
-            combinedDefectOrig,
-            origGeneralNotes ? await translateCached(origGeneralNotes, 'he') : '',
-            origReworkNote,
-            origInspector
-          ]
-        : await Promise.all([
+      // 3. Reuse persistent DB translation cache when task text is unchanged; otherwise translate & persist without bumping updatedAt
+      const translationSig = `${origDept}|${origRoom}|${origArea}|${origSystem}|${origCustomDefect}|${origGeneralNotes}|${origReworkNote}|${origInspector}`;
+      const persistedMap = ((t as any).translations && typeof (t as any).translations === 'object')
+        ? ((t as any).translations as Record<string, any>)
+        : {};
+      const cachedLangEntry = persistedMap[targetLang];
+
+      let trDept = origDept;
+      let trRoom = origRoom;
+      let trArea = origArea;
+      let trSystem = origSystem;
+      let trCustomDefect = origCustomDefect;
+      let trDefect = combinedDefectOrig;
+      let trGeneralNotes = origGeneralNotes;
+      let trReworkNote = origReworkNote;
+      let trInspector = origInspector;
+
+      if (cachedLangEntry && cachedLangEntry.sig === translationSig) {
+        trDept = cachedLangEntry.trDept ?? origDept;
+        trRoom = cachedLangEntry.trRoom ?? origRoom;
+        trArea = cachedLangEntry.trArea ?? origArea;
+        trSystem = cachedLangEntry.trSystem ?? origSystem;
+        trCustomDefect = cachedLangEntry.trCustomDefect ?? origCustomDefect;
+        trDefect = cachedLangEntry.trDefect ?? combinedDefectOrig;
+        trGeneralNotes = cachedLangEntry.trGeneralNotes ?? origGeneralNotes;
+        trReworkNote = cachedLangEntry.trReworkNote ?? origReworkNote;
+        trInspector = cachedLangEntry.trInspector ?? origInspector;
+      } else {
+        if (targetLang === 'he') {
+          trGeneralNotes = origGeneralNotes ? await translateCached(origGeneralNotes, 'he') : '';
+        } else {
+          [
+            trDept,
+            trRoom,
+            trArea,
+            trSystem,
+            trCustomDefect,
+            trDefect,
+            trGeneralNotes,
+            trReworkNote,
+            trInspector
+          ] = await Promise.all([
             translateCached(origDept, targetLang),
             translateCached(origRoom, targetLang),
             origArea ? translateCached(origArea, targetLang) : Promise.resolve(''),
@@ -1759,6 +1854,24 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
             origReworkNote ? translateCached(origReworkNote, targetLang) : Promise.resolve(''),
             origInspector ? translateCached(origInspector, targetLang) : Promise.resolve('')
           ]);
+        }
+
+        // Persist asynchronously via raw SQL so updatedAt stays untouched and ETag/syncKey are unaffected
+        const nextEntry = {
+          sig: translationSig,
+          trDept,
+          trRoom,
+          trArea,
+          trSystem,
+          trCustomDefect,
+          trDefect,
+          trGeneralNotes,
+          trReworkNote,
+          trInspector
+        };
+        const updatedJson = JSON.stringify({ ...persistedMap, [targetLang]: nextEntry });
+        prisma.$executeRaw`UPDATE "Task" SET "translations" = ${updatedJson}::jsonb WHERE "id" = ${t.id}`.catch(() => {});
+      }
 
       return {
         id: t.id,
@@ -1830,7 +1943,8 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
     );
 
     return NextResponse.json({ 
-      status: 'success', 
+      status: 'success',
+      syncKey,
       tasks,
       completedToday,
       tenantName: tenant.name,
@@ -1890,11 +2004,7 @@ export async function POST(request: Request, props: { params: Promise<{ tenantId
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const cleanDeptName = (department || 'כללי').trim();
-    let deptRecord = await prisma.department.findFirst({ where: { tenantId, name: cleanDeptName } });
-    if (!deptRecord) {
-      deptRecord = await prisma.department.create({ data: { tenantId, name: cleanDeptName } });
-    }
+    const deptRecord = await findOrCreateDepartmentAtomic(tenantId, department || 'כללי');
 
     let workerRecord = null;
     if (workerName && workerName.trim()) {

@@ -450,6 +450,7 @@
             if (!dict[newLang]) return;
             currentLang = newLang;
             localStorage.setItem('worker_lang', newLang);
+            lastWorkerSyncKey = '';
             applyLanguageUI();
             if (vapidPublicKeyGlobal) {
                 subscribeToWebPush(vapidPublicKeyGlobal).catch(() => {});
@@ -488,6 +489,7 @@
         let completedTodayCache = [];
         let activeViewTab = 'active';
         let lastRenderSignature = '';
+        let lastWorkerSyncKey = '';
         let pollingInterval = null;
         let workerInfo = null;
         let isFetchingTasks = false;
@@ -1010,11 +1012,20 @@
                 const res = await fetch(API_URL, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'GET_WORKER_TASKS', workerId, lang: currentLang }),
+                    body: JSON.stringify({
+                        action: 'GET_WORKER_TASKS',
+                        workerId,
+                        lang: currentLang,
+                        lastSyncKey: showSpin ? '' : lastWorkerSyncKey
+                    }),
                     signal: controller.signal
                 });
                 clearTimeout(timeoutId);
                 const data = await res.json();
+
+                if (data.status === 'unchanged') {
+                    return;
+                }
                 
                 if (data.status !== 'success') {
                     if (data.error === 'Worker not found') {
@@ -1023,6 +1034,7 @@
                     }
                     return;
                 }
+                lastWorkerSyncKey = data.syncKey || '';
 
                 if (data.vapidPublicKey && data.vapidPublicKey !== vapidPublicKeyGlobal) {
                     vapidPublicKeyGlobal = data.vapidPublicKey;
@@ -1095,6 +1107,7 @@
 
         async function acceptWorkerTask(taskId) {
             stopPersistentAlarmLoop();
+            lastWorkerSyncKey = '';
             const tk = cachedTasks.find(x => x.id === taskId);
             if (tk) {
                 tk.workerAccepted = true;
@@ -1429,6 +1442,7 @@
                 try { sessionStorage.removeItem(`hcl_worker_comment_${activeTaskId}`); } catch (err) {}
                 closeCompletionModal();
                 lastRenderSignature = '';
+                lastWorkerSyncKey = '';
                 await fetchTasks(true);
 
             } catch (e) {

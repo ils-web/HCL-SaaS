@@ -6,6 +6,8 @@ import {
   updateSuperadminAuthConfig,
   verifySuperadminToken
 } from '@/lib/superadminAuth';
+import { hashPassword, verifyPassword } from '@/lib/passwordHash';
+import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
 // Вспомогательная функция для проверки авторизации
 async function isAuthenticated(req: Request) {
@@ -163,8 +165,8 @@ export async function GET(req: Request) {
       case 'AUTH': {
         const pwd = searchParams.get('pwd');
         const { effectivePassword } = await getEffectiveSuperadminCredentials();
-        if (pwd && pwd === effectivePassword) {
-          return NextResponse.json({ success: true, token: effectivePassword });
+        if (pwd && verifyPassword(pwd, effectivePassword)) {
+          return NextResponse.json({ success: true, token: pwd });
         }
         return NextResponse.json({ success: false }, { status: 401 });
       }
@@ -235,7 +237,8 @@ export async function GET(req: Request) {
             ...t,
             adminUserId: primaryAdmin?.id || null,
             adminEmail: primaryAdmin?.email || '',
-            adminPassword: primaryAdmin?.password || ''
+            adminPassword: '',
+            adminPasswordProtected: Boolean(primaryAdmin?.password)
           };
         });
         return NextResponse.json({ success: true, tenants });
@@ -270,6 +273,13 @@ export async function POST(req: Request) {
 
     // CREATE_LEAD доступно без авторизации (для лендинга)
     if (action === 'CREATE_LEAD') {
+      const rl = checkRateLimit(`lead:${getClientIp(req)}`, 10, 10 * 60 * 1000);
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: `Too many requests. Try again in ${rl.retryAfterSec}s.` },
+          { status: 429 }
+        );
+      }
       const { name, phone, email, company } = body;
       if (!name || !phone) return NextResponse.json({ error: 'Name and phone required' }, { status: 400 });
       
@@ -312,7 +322,7 @@ export async function POST(req: Request) {
             users: {
               create: {
                 email: cleanAdminEmail,
-                password: cleanAdminPassword,
+                password: hashPassword(cleanAdminPassword),
                 role: 'ADMIN',
                 name: 'Menahel'
               }
@@ -350,7 +360,7 @@ export async function POST(req: Request) {
               tenantId,
               name: 'Menahel',
               email: trimmedEmail || `admin_${tenantId.slice(0, 6)}`,
-              password: trimmedPassword || '123456',
+              password: hashPassword(trimmedPassword || '123456'),
               role: 'ADMIN'
             }
           });
@@ -359,7 +369,7 @@ export async function POST(req: Request) {
             where: { id: adminUser.id },
             data: {
               ...(trimmedEmail ? { email: trimmedEmail } : {}),
-              ...(trimmedPassword ? { password: trimmedPassword } : {})
+              ...(trimmedPassword ? { password: hashPassword(trimmedPassword) } : {})
             }
           });
         }
@@ -424,7 +434,7 @@ export async function POST(req: Request) {
                 tenantId: id,
                 name: 'Menahel',
                 email: updatedAdminEmail || `admin_${id.slice(0, 6)}`,
-                password: updatedAdminPassword || '123456',
+                password: hashPassword(updatedAdminPassword || '123456'),
                 role: 'ADMIN'
               }
             });
@@ -433,7 +443,7 @@ export async function POST(req: Request) {
               where: { id: existingAdmin.id },
               data: {
                 ...(updatedAdminEmail ? { email: updatedAdminEmail } : {}),
-                ...(updatedAdminPassword ? { password: updatedAdminPassword } : {})
+                ...(updatedAdminPassword ? { password: hashPassword(updatedAdminPassword) } : {})
               }
             });
           }
@@ -489,7 +499,7 @@ export async function POST(req: Request) {
           if (cleanPass.length < 4) {
             return NextResponse.json({ error: 'הסיסמה חייבת להכיל לפחות 4 תווים' }, { status: 400 });
           }
-          patch.password = cleanPass;
+          patch.password = hashPassword(cleanPass);
         }
         if (cleanBot !== undefined) patch.recoveryTelegramBotToken = cleanBot;
         if (cleanChat !== undefined) patch.recoveryTelegramChatId = cleanChat;

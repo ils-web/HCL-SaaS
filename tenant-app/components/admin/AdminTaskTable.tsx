@@ -38,6 +38,14 @@ export function AdminTaskTable({
   handleEditDefect,
   handleDelete,
 }: AdminTaskTableProps) {
+  const [visibleCount, setVisibleCount] = React.useState(50)
+
+  React.useEffect(() => {
+    setVisibleCount(50)
+  }, [currentTab])
+
+  const visibleTasks = React.useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount])
+
   return (
     <>
       {/* Tabs */}
@@ -112,7 +120,7 @@ export function AdminTaskTable({
               </tr>
             </thead>
             <tbody>
-              {filtered.map(task => {
+              {visibleTasks.map(task => {
                 const isCompleted = task.status === "הושלם"
                 const isPrinted = task.status === "בעבודה" || task.status === "מודפס"
                 const isQr = Boolean(
@@ -215,7 +223,7 @@ export function AdminTaskTable({
         </div>
       ) : (
         <div className="flex flex-col gap-4 w-full min-h-[600px]">
-          {filtered.map(task => (
+          {visibleTasks.map(task => (
             <TaskCard
               key={task.id}
               task={task}
@@ -229,6 +237,30 @@ export function AdminTaskTable({
               onDelete={handleDelete}
             />
           ))}
+        </div>
+      )}
+
+      {!loading && filtered.length > visibleCount && (
+        <div className="mt-4 bg-white p-4 rounded-2xl border border-gray-200 shadow-xs flex flex-wrap items-center justify-between gap-3" dir="rtl">
+          <span className="text-xs font-bold text-gray-600">
+            מציג {visibleTasks.length} מתוך {filtered.length} משימות
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setVisibleCount(c => c + 50)}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black transition-colors shadow-xs"
+            >
+              הצג עוד 50
+            </button>
+            <button
+              type="button"
+              onClick={() => setVisibleCount(filtered.length)}
+              className="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold transition-colors border border-gray-200"
+            >
+              הצג הכל ({filtered.length})
+            </button>
+          </div>
         </div>
       )}
     </>

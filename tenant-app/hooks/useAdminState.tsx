@@ -7,8 +7,17 @@ import { toast } from "@/components/ui/Toast"
 import { format } from "date-fns"
 import { type Task } from "@/components/ui/TaskCard"
 
+const etagResponseCache = new Map<string, { etag: string; data: any }>()
+
 const fetcher = async (url: string) => {
-  const res = await fetch(url)
+  const cached = etagResponseCache.get(url)
+  const res = await fetch(
+    url,
+    cached?.etag ? { headers: { 'If-None-Match': cached.etag } } : undefined
+  )
+  if (res.status === 304 && cached) {
+    return cached.data
+  }
   if (!res.ok) {
     let errMessage = `HTTP error ${res.status}`
     try {
@@ -23,6 +32,11 @@ const fetcher = async (url: string) => {
   if (data && data.error && !data.tasks) {
     const error: any = new Error(data.error)
     throw error
+  }
+  const newEtag = res.headers.get('etag')
+  if (newEtag) {
+    if (etagResponseCache.size > 20) etagResponseCache.clear()
+    etagResponseCache.set(url, { etag: newEtag, data })
   }
   return data
 }

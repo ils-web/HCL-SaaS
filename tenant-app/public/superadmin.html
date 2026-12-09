@@ -751,7 +751,7 @@
 
                 const createdDate = t.createdAt ? new Date(t.createdAt).toLocaleDateString('he-IL') : '-';
                 const adminLogin = t.adminEmail || 'לא הוגדר';
-                const adminPwd = t.adminPassword || '---';
+                const hasPwd = Boolean(t.adminPasswordProtected || t.adminPassword);
 
                 tbody.innerHTML += `
                     <tr class="hover:bg-gray-50 transition-colors">
@@ -768,12 +768,8 @@
                                 <div class="flex items-center justify-between gap-2 border-t border-slate-100 pt-1">
                                     <span class="text-slate-400 font-bold text-[10px]">PASS:</span>
                                     <div class="flex items-center gap-1.5">
-                                        <span id="pwd-mask-${t.id}" class="font-mono font-bold text-slate-700 select-all">••••••</span>
-                                        <span id="pwd-real-${t.id}" class="font-mono font-bold text-emerald-700 bg-emerald-50 px-1.5 rounded select-all hidden">${adminPwd}</span>
-                                        <button onclick="toggleTablePwd('${t.id}')" class="text-slate-400 hover:text-indigo-600 px-1" title="הצג/הסתר סיסמה">
-                                            <i id="pwd-icon-${t.id}" class="fas fa-eye text-[11px]"></i>
-                                        </button>
-                                        <button onclick="openResetPwdModal('${t.id}')" class="text-amber-500 hover:text-amber-700 px-1" title="שנה שם משתמש / סיסמה">
+                                        <span class="font-mono font-bold ${hasPwd ? 'text-emerald-700 bg-emerald-50' : 'text-slate-400 bg-slate-100'} px-1.5 py-0.5 rounded text-[11px]">${hasPwd ? '🔒 מוצפן' : 'לא הוגדר'}</span>
+                                        <button onclick="openResetPwdModal('${t.id}')" class="text-amber-500 hover:text-amber-700 px-1" title="אפס / שנה שם משתמש וסיסמה">
                                             <i class="fas fa-pen text-[10px]"></i>
                                         </button>
                                     </div>
@@ -1087,8 +1083,10 @@
             }
 
             document.getElementById('tAdminEmail').value = t.adminEmail || "";
-            document.getElementById('tAdminPwd').value = t.adminPassword || "";
-            document.getElementById('tAdminPwdConfirm').value = t.adminPassword || "";
+            document.getElementById('tAdminPwd').value = "";
+            document.getElementById('tAdminPwdConfirm').value = "";
+            document.getElementById('tAdminPwd').placeholder = "השאר ריק ללא שינוי";
+            document.getElementById('tAdminPwdConfirm').placeholder = "השאר ריק ללא שינוי";
 
             document.getElementById('tenantModalTitle').innerText = "עריכת לקוח, פרטי כניסה והארכת מנוי";
             document.getElementById('newTenantCredentials').classList.remove('hidden');
@@ -1169,8 +1167,10 @@
             if (document.getElementById('resetAdminEmail')) {
                 document.getElementById('resetAdminEmail').value = (t && t.adminEmail) ? t.adminEmail : '';
             }
-            document.getElementById('resetPwdNew').value = (t && t.adminPassword) ? t.adminPassword : '';
-            document.getElementById('resetPwdConfirm').value = (t && t.adminPassword) ? t.adminPassword : '';
+            document.getElementById('resetPwdNew').value = '';
+            document.getElementById('resetPwdConfirm').value = '';
+            document.getElementById('resetPwdNew').placeholder = 'השאר ריק ללא שינוי';
+            document.getElementById('resetPwdConfirm').placeholder = 'השאר ריק ללא שינוי';
             document.getElementById('resetPwdModal').classList.remove('hidden');
         }
         function closeResetPwdModal() { document.getElementById('resetPwdModal').classList.add('hidden'); currentResetTenantId = null; }
@@ -1397,7 +1397,9 @@
                 });
                 if (res.success) {
                     if (newPassword) {
-                        token = newPassword;
+                        if (!String(token).includes('.')) {
+                            token = newPassword;
+                        }
                         localStorage.setItem('sa_last_username', username || 'superadmin');
                         document.getElementById('secNewPassword').value = '';
                     }
