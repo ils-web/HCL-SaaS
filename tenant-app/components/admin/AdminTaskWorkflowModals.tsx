@@ -156,36 +156,67 @@ export function AdminTaskWorkflowModals({
     }
   }
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const processImageFile = React.useCallback(async (file: File) => {
     setIsPhotoUploading(true)
     try {
-      const base64Data = await new Promise<string>((resolve, reject) => {
+      const rawDataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader()
-        reader.onload = (ev) => {
-          const img = new Image()
-          img.onload = () => {
-            const canvas = document.createElement("canvas")
-            const ctx = canvas.getContext("2d")
-            const scale = Math.min(1000 / img.width, 1000 / img.height, 1)
-            canvas.width = Math.round(img.width * scale)
-            canvas.height = Math.round(img.height * scale)
-            ctx?.drawImage(img, 0, 0, canvas.width, canvas.height)
-            resolve(canvas.toDataURL("image/jpeg", 0.7))
-          }
-          img.onerror = reject
-          img.src = ev.target?.result as string
-        }
+        reader.onload = (ev) => resolve(String(ev.target?.result || ""))
         reader.onerror = reject
         reader.readAsDataURL(file)
       })
-      setPhotoData(base64Data)
+
+      const compressedData = await new Promise<string>((resolve) => {
+        const img = new Image()
+        img.onload = () => {
+          try {
+            const canvas = document.createElement("canvas")
+            const ctx = canvas.getContext("2d")
+            const scale = Math.min(1000 / img.width, 1000 / img.height, 1)
+            canvas.width = Math.max(1, Math.round(img.width * scale))
+            canvas.height = Math.max(1, Math.round(img.height * scale))
+            ctx?.drawImage(img, 0, 0, canvas.width, canvas.height)
+            resolve(canvas.toDataURL("image/jpeg", 0.72))
+          } catch {
+            resolve(rawDataUrl)
+          }
+        }
+        img.onerror = () => resolve(rawDataUrl)
+        img.src = rawDataUrl
+      })
+
+      if (!compressedData || !compressedData.startsWith("data:")) {
+        throw new Error("Invalid image data")
+      }
+      setPhotoData(compressedData)
+      toast("התמונה צורפה בהצלחה", "success")
     } catch (err) {
       console.error(err)
-      toast("שגיאה בעיבוד התמונה", "error")
+      toast("שגיאה בעיבוד התמונה — נסה קובץ JPG/PNG", "error")
     } finally {
       setIsPhotoUploading(false)
+    }
+  }, [])
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    await processImageFile(file)
+  }
+
+  const handlePastePhoto = async (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items
+    if (!items) return
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith("image/")) {
+        const file = items[i].getAsFile()
+        if (file) {
+          e.preventDefault()
+          await processImageFile(file)
+          break
+        }
+      }
     }
   }
 
@@ -391,7 +422,7 @@ export function AdminTaskWorkflowModals({
           </>
         }
       >
-        <div className="space-y-4 text-right" dir="rtl">
+        <div className="space-y-4 text-right" dir="rtl" onPaste={handlePastePhoto}>
           {/* Department & Room Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -514,18 +545,39 @@ export function AdminTaskWorkflowModals({
 
           {/* Optional Photo */}
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">תמונה להמחשה (אופציונלי):</label>
-            <label className="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 rounded-xl p-3 cursor-pointer hover:bg-gray-50 transition-colors">
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-gray-700">תמונה להמחשה (אופציונלי — ניתן גם להדביק Ctrl+V או לגרור):</label>
+              {photoData && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoData(null)}
+                  className="text-xs font-bold text-rose-600 hover:text-rose-800 hover:underline"
+                >
+                  <i className="fas fa-times ml-1"></i>הסר תמונה
+                </button>
+              )}
+            </div>
+            <label
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={async (e) => {
+                e.preventDefault()
+                const file = e.dataTransfer?.files?.[0]
+                if (file && file.type.startsWith("image/")) {
+                  await processImageFile(file)
+                }
+              }}
+              className="flex items-center justify-center gap-2 border-2 border-dashed border-gray-300 rounded-xl p-3 cursor-pointer hover:bg-gray-50 transition-colors"
+            >
               <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
               {isPhotoUploading ? (
                 <span className="text-xs font-bold text-indigo-600"><i className="fas fa-spinner fa-spin ml-1"></i> מעבד תמונה...</span>
               ) : photoData ? (
                 <div className="flex items-center gap-3">
-                  <img src={photoData} alt="Preview" className="w-12 h-12 object-cover rounded-lg border" />
-                  <span className="text-xs font-bold text-emerald-600"><i className="fas fa-check-circle ml-1"></i> תמונה צורפה (לחץ להחלפה)</span>
+                  <img src={photoData} alt="Preview" className="w-14 h-14 object-cover rounded-lg border shadow-xs" />
+                  <span className="text-xs font-bold text-emerald-600"><i className="fas fa-check-circle ml-1"></i> תמונה צורפה בהצלחה (לחץ להחלפה)</span>
                 </div>
               ) : (
-                <span className="text-xs font-bold text-gray-500"><i className="fas fa-camera ml-1 text-indigo-500"></i> לחץ לצירוף תמונה מהמחשב או מהטלפון</span>
+                <span className="text-xs font-bold text-gray-500"><i className="fas fa-camera ml-1 text-indigo-500"></i> לחץ לצירוף תמונה מהמחשב/מהטלפון, גרור לכאן או הדבק (Ctrl+V)</span>
               )}
             </label>
           </div>
@@ -590,7 +642,7 @@ export function AdminTaskWorkflowModals({
         }
       >
         {reworkModalTask && (
-          <div className="space-y-4 text-right" dir="rtl">
+          <div className="space-y-4 text-right" dir="rtl" onPaste={handlePastePhoto}>
             {/* Task Info Banner */}
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-sm">
               <div className="font-black text-gray-900">

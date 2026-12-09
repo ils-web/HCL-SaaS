@@ -168,12 +168,46 @@ async function translateCached(text: string, targetLang: string): Promise<string
   return promise;
 }
 
+async function verifyImageUrlReachable(url: string): Promise<boolean> {
+  try {
+    const check = await fetch(url, {
+      method: 'HEAD',
+      signal: AbortSignal.timeout(2500)
+    });
+    return check.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function uploadToImgBB(base64Str: string): Promise<string | null> {
   if (!base64Str) return null;
   if (base64Str.startsWith('http')) return base64Str;
   const b64Data = base64Str.includes(',') ? base64Str.split(',')[1] : base64Str;
-  
-  // 1. Primary Host: freeimage.host (Fast global CDN iili.io, 4.5s timeout to prevent serverless 504)
+  const fallbackDataUri = base64Str.startsWith('data:') ? base64Str : `data:image/jpeg;base64,${b64Data}`;
+
+  // 1. Primary Host: Imgur (fast CDN, verify link before saving)
+  try {
+    const imgurForm = new URLSearchParams();
+    imgurForm.append('image', b64Data);
+    const res = await fetch('https://api.imgur.com/3/image', {
+      method: 'POST',
+      headers: { 'Authorization': 'Client-ID 546c25a59c58ad7' },
+      body: imgurForm,
+      signal: AbortSignal.timeout(4500)
+    });
+    if (res.ok) {
+      const result = await res.json();
+      const link = result?.data?.link;
+      if (link && (await verifyImageUrlReachable(link))) {
+        return link;
+      }
+    }
+  } catch (e) {
+    console.error('Imgur upload error:', e);
+  }
+
+  // 2. Secondary Host: freeimage.host (ONLY accept if HEAD confirms 200 OK — iili.io sometimes returns 404 for newly uploaded URLs)
   try {
     const form = new URLSearchParams();
     form.append('key', '6d207e02198a847aa98d0a2a901485a5');
@@ -185,30 +219,19 @@ async function uploadToImgBB(base64Str: string): Promise<string | null> {
       body: form,
       signal: AbortSignal.timeout(4500)
     });
-    const result = await res.json();
-    if (result?.image?.url) return result.image.url;
+    if (res.ok) {
+      const result = await res.json();
+      const url = result?.image?.url;
+      if (url && (await verifyImageUrlReachable(url))) {
+        return url;
+      }
+    }
   } catch (e) {
     console.error('freeimage.host upload error:', e);
   }
 
-  // 2. Fallback 1: Imgur (4.5s timeout)
-  try {
-    const imgurForm = new URLSearchParams();
-    imgurForm.append('image', b64Data);
-    const res = await fetch('https://api.imgur.com/3/image', {
-      method: 'POST',
-      headers: { 'Authorization': 'Client-ID 546c25a59c58ad7' },
-      body: imgurForm,
-      signal: AbortSignal.timeout(4500)
-    });
-    const result = await res.json();
-    if (result?.data?.link) return result.data.link;
-  } catch (e) {
-    console.error('Imgur upload error:', e);
-  }
-  
-  // 3. Fallback 2: Preserve compressed Data URI so photos are never lost even if external image hosts are down
-  return base64Str.startsWith('data:') ? base64Str : `data:image/jpeg;base64,${b64Data}`;
+  // 3. Guaranteed Fallback: Preserve compressed Data URI directly in DB so photos are NEVER lost
+  return fallbackDataUri;
 }
 
 async function sendTelegram(text: string, customBotToken?: string | null, customChatId?: string | null) {
